@@ -1,0 +1,1397 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>ESP Home Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* Layout: horní lišta, levá paleta, nekonečné plátno s uzly, vpravo detail uzlu (n8n styl). Jedno tmavé téma, zelený akcent. */
+:root{--bg:#101116;--canvas:#14151b;--panel:#1a1c23;--panel2:#20222a;--panel3:#292c36;--line:#2a2d38;--line2:#383c4a;--fg:#e7e9ee;--muted:#8d93a3;--dim:#5b6070;
+--g:#2fd27a;--g2:#1fae63;--gd:rgba(47,210,122,.13);--gm:rgba(47,210,122,.32);--warn:#f0b73e;--err:#ff6370;--info:#58c4f5;--mag:#d98cf5;
+--sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font:13px/1.45 var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--g);outline-offset:1px}
+#app{height:100%;display:grid;grid-template-rows:auto 1fr auto}
+/* top bar */
+#top{display:flex;align-items:center;gap:10px;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap;min-height:48px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-.01em;font-size:14px;margin-right:6px}
+.logo i{width:26px;height:26px;border-radius:7px;background:var(--g);display:grid;place-items:center;color:#06210f}
+.sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:7px;border:1px solid var(--line2);background:var(--panel2);color:var(--fg);font-weight:500;font-size:12.5px;white-space:nowrap}
+.btn:hover{background:var(--panel3);border-color:#4a4f60}
+.btn.pri{background:var(--g);border-color:var(--g);color:#06210f;font-weight:600}.btn.pri:hover{background:#43e08b}
+.btn.ghost{background:transparent}.btn.danger:hover{border-color:var(--err);color:var(--err)}
+.btn.sm{padding:3px 8px;font-size:12px}
+.btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.chip b{color:var(--fg);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}.dot.ok{background:var(--g);box-shadow:0 0 0 3px var(--gd)}.dot.warn{background:var(--warn)}.dot.err{background:var(--err)}
+select.sel,input.inp,textarea.inp{background:var(--bg);border:1px solid var(--line2);border-radius:7px;padding:6px 9px;width:100%;min-width:0}
+select.sel{width:auto;padding:5px 8px}
+input.inp:focus,select.sel:focus,textarea.inp:focus{border-color:var(--g);outline:none}
+#main{display:flex;min-height:0;position:relative}
+/* palette */
+#side{width:222px;flex:none;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px 10px 16px;display:flex;flex-direction:column;gap:14px}
+.cat h4{margin:0 4px 6px;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.pal{display:flex;align-items:center;gap:9px;width:100%;padding:7px 9px;border-radius:8px;border:1px solid transparent;background:transparent;text-align:left;color:var(--fg);cursor:grab}
+.pal:hover{background:var(--panel2);border-color:var(--line2)}
+.pal .ic{width:28px;height:28px;border-radius:7px;background:var(--gd);color:var(--g);display:grid;place-items:center;flex:none}
+.ic svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pal small{display:block;color:var(--muted);font-size:11px}
+/* stage */
+#stage{flex:1;min-width:0;position:relative;overflow:hidden;background:var(--canvas)}
+#vp{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none;background-image:radial-gradient(#2b2e3a 1px,transparent 1.2px);background-size:22px 22px}
+#vp.pan{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0;width:1px;height:1px}
+#wires{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+#wires path{fill:none}
+#wires .hit{stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:pointer}
+#wires .w{stroke:#4a5063;stroke-width:2;pointer-events:none}
+#wires .w.wifi{stroke-dasharray:7 6;stroke:#5c7a6a}
+#wires .w.pin{stroke:#3d6b52;stroke-width:1.6}
+#wires .w.sel{stroke:var(--g);stroke-width:2.6}
+#wires .w.live{stroke:var(--g2)}
+#wires text{font:600 10px var(--mono);fill:var(--muted);paint-order:stroke;stroke:var(--canvas);stroke-width:4px;text-anchor:middle}
+#nodes{position:absolute;left:0;top:0}
+.node{position:absolute;background:var(--panel2);border:1px solid var(--line2);border-radius:11px;box-shadow:0 6px 18px rgba(0,0,0,.28);user-select:none;touch-action:none}
+.node:hover{border-color:#4d5366}
+.node.sel{border-color:var(--g);box-shadow:0 0 0 3px var(--gd),0 8px 24px rgba(0,0,0,.4)}
+.node.off{opacity:.62}
+.nh{display:flex;align-items:center;gap:9px;padding:9px 11px;cursor:grab}
+.nh .ic{width:30px;height:30px;border-radius:8px;background:var(--gd);color:var(--g);display:grid;place-items:center;flex:none}
+.nh .t{min-width:0;flex:1}.nh .t b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nh .t span{display:block;color:var(--muted);font:11px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb{padding:0 11px 10px;display:flex;flex-direction:column;gap:7px}
+.port{position:absolute;top:25px;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--canvas);border:2px solid var(--g2);cursor:crosshair;z-index:3}
+.port:hover{background:var(--g);transform:scale(1.25)}
+.port.in{left:-8px}.port.out{right:-8px}.port.hidden{display:none}
+.kv{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}.kv b{color:var(--fg);font-weight:500;font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:600;background:var(--panel3);color:var(--muted)}
+.badge.on{background:var(--gd);color:var(--g)}.badge.warn{background:rgba(240,183,62,.14);color:var(--warn)}.badge.err{background:rgba(255,99,112,.14);color:var(--err)}
+.espb{display:flex;gap:11px;align-items:center}
+.espb img{width:76px;height:76px;object-fit:contain;flex:none;background:#0d0e12;border-radius:9px;border:1px solid var(--line)}
+.espb .l{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}
+.pgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.pc{height:30px;border-radius:5px;background:var(--bg);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 9.5px var(--mono);color:var(--dim);position:relative}
+.pc.used{border-color:#3f5e4c;color:var(--muted)}.pc.hi{background:var(--gd);color:var(--g);border-color:var(--g2)}
+.pc i{position:absolute;left:0;bottom:0;height:3px;background:var(--g);border-radius:0 0 4px 4px;width:0}
+.lastlog{font:10.5px/1.35 var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.obl{width:9px;height:9px;border-radius:50%;background:#1d3a5f;display:inline-block;margin-right:5px;vertical-align:middle}.obl.lit{background:#59b4ff;box-shadow:0 0 8px #59b4ff}
+.ctl{display:flex;gap:6px;align-items:center}
+.big{width:100%;padding:8px;border-radius:8px;background:var(--panel3);border:1px solid var(--line2);font-weight:600}
+.big:hover{border-color:var(--g)}.big.act,.big:active{background:var(--g);color:#06210f;border-color:var(--g)}
+.glow{width:34px;height:34px;border-radius:50%;background:#2a2d38;border:2px solid #444a5c;flex:none;transition:all .12s}
+.fan{animation:spin .5s linear infinite;animation-play-state:paused}.fan.on{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pulse{animation:pls .8s ease-in-out infinite}
+@keyframes pls{50%{opacity:.35}}
+/* hud */
+#hud{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;z-index:5}
+#hud .btn{padding:6px 9px;background:var(--panel)}
+#hint{position:absolute;right:14px;bottom:12px;color:var(--dim);font-size:11.5px;pointer-events:none;text-align:right}
+#envp{position:absolute;left:12px;top:12px;width:304px;max-height:calc(100% - 70px);overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;z-index:6;box-shadow:0 12px 34px rgba(0,0,0,.5)}
+#envp h3{margin:0 0 8px;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+.erow{display:grid;grid-template-columns:62px 1fr 48px;gap:8px;align-items:center;margin:3px 0;font-size:12px;color:var(--muted)}
+.erow output{text-align:right;color:var(--fg);font-variant-numeric:tabular-nums}
+.room{border-top:1px solid var(--line);padding:8px 0 4px;margin-top:6px}.room>b{font-size:12.5px}
+input[type=range]{accent-color:var(--g);width:100%;min-width:0}
+#toasts{position:absolute;right:14px;top:12px;display:flex;flex-direction:column;gap:8px;z-index:20;width:min(330px,calc(100% - 28px));pointer-events:none}
+.toast{pointer-events:auto;background:var(--panel);border:1px solid var(--line2);border-left:3px solid var(--g);border-radius:10px;padding:10px 12px;box-shadow:0 10px 28px rgba(0,0,0,.5);animation:tin .22s ease}
+.toast.err{border-left-color:var(--err)}.toast.warn{border-left-color:var(--warn)}
+.toast b{display:block;font-weight:600}.toast span{color:var(--muted);font-size:12px;display:block}
+@keyframes tin{from{transform:translateX(24px);opacity:0}}
+/* inspector */
+#insp{width:min(500px,46vw);flex:none;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#insp[hidden]{display:none}
+.ih{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.ih .ic{width:34px;height:34px;border-radius:9px;background:var(--gd);color:var(--g);display:grid;place-items:center;flex:none}
+.ih input{background:transparent;border:1px solid transparent;border-radius:6px;font-weight:600;font-size:14px;padding:2px 6px;width:100%;min-width:0}
+.ih input:hover{border-color:var(--line2)}.ih input:focus{border-color:var(--g);outline:none;background:var(--bg)}
+.ih small{color:var(--muted);display:block;padding:0 6px}
+.tabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--line);overflow-x:auto;flex:none}
+.tab{padding:9px 11px;border:none;border-bottom:2px solid transparent;background:none;color:var(--muted);font-weight:500;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.tab:hover{color:var(--fg)}.tab.act{color:var(--g);border-bottom-color:var(--g)}
+.tab .badge{padding:0 6px}
+.ib{flex:1;min-height:0;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.ib.flush{padding:0;gap:0;overflow:hidden}
+.fld{display:flex;flex-direction:column;gap:4px}.fld .fl{font-size:11.5px;font-weight:600;color:var(--muted)}.fld small{color:var(--dim);font-size:11.5px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sec{border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:var(--panel2);display:flex;flex-direction:column;gap:9px}
+.sec h5{margin:0;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tog{position:relative;width:34px;height:19px;flex:none;display:inline-block}
+.tog input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1}
+.tog i{position:absolute;inset:0;border-radius:99px;background:var(--panel3);border:1px solid var(--line2);transition:.15s}
+.tog i::after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:var(--muted);transition:.15s}
+.tog input:checked+i{background:var(--g);border-color:var(--g)}.tog input:checked+i::after{left:17px;background:#06210f}
+.tog input:focus-visible+i{outline:2px solid var(--g);outline-offset:2px}
+.lbl{display:flex;align-items:center;justify-content:space-between;gap:10px}
+table.t{width:100%;border-collapse:collapse;font-size:12px}table.t th{text-align:left;color:var(--muted);font-weight:600;padding:5px 8px;border-bottom:1px solid var(--line)}table.t td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.t td.m,.mono{font-family:var(--mono);font-size:11.5px}
+.wrapx{overflow-x:auto}
+.empty{color:var(--dim);text-align:center;padding:22px 10px}
+/* yaml editor */
+.ytool{display:flex;gap:8px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.yed{position:relative;flex:1;min-height:160px;background:#0d0e12;font:12.5px/1.6 var(--mono);overflow:hidden}
+.yed pre,.yed textarea{position:absolute;margin:0;border:0;padding:10px 12px 40px 52px;font:inherit;tab-size:2;white-space:pre;overflow:auto;inset:0}
+.yed .yg{width:42px;padding:10px 6px 40px 0;text-align:right;color:var(--dim);background:#0d0e12;border-right:1px solid var(--line);right:auto;overflow:hidden;z-index:2;pointer-events:none}
+.yed .yh{color:#cfd3dc;pointer-events:none}
+.yed textarea{background:transparent;color:transparent;caret-color:var(--g);resize:none;outline:none;z-index:1}
+.yed textarea::selection{background:rgba(47,210,122,.3)}
+.yk{color:var(--g)}.ys{color:#e9c46a}.yc{color:#6b7184;font-style:italic}.yt{color:var(--mag)}.yn{color:#7ec8ff}.yb{color:#ff9f6b}
+.yed .eline{position:absolute;left:0;right:0;height:20px;background:rgba(255,99,112,.12);pointer-events:none}
+.probs{max-height:130px;overflow:auto;border-top:1px solid var(--line);background:var(--panel)}
+.prob{display:flex;gap:9px;padding:5px 12px;font-size:12px;cursor:pointer;align-items:baseline}.prob:hover{background:var(--panel2)}
+.prob b{font:600 11px var(--mono);flex:none}.prob.error b{color:var(--err)}.prob.warn b{color:var(--warn)}.prob .ln{color:var(--dim);font:11px var(--mono);flex:none}
+.ok-line{padding:7px 12px;color:var(--g);font-size:12px}
+/* logs / terminal */
+.logv,.term{flex:1;min-height:0;overflow:auto;background:#0d0e12;padding:10px 12px;font:11.8px/1.55 var(--mono);white-space:pre-wrap;word-break:break-word}
+.l-E{color:#ff7b86}.l-W{color:var(--warn)}.l-I{color:#4fd58a}.l-C{color:var(--mag)}.l-D{color:#5bc8ee}.l-V{color:#8d93a3}
+.tin{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);background:#0d0e12;font:12px var(--mono)}
+.tin input{flex:1;background:transparent;border:none;outline:none;color:var(--fg);font:inherit;min-width:0}
+.tin span{color:var(--g)}
+.ent{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel2)}
+.ent .n{flex:1;min-width:0}.ent .n b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ent .n small{color:var(--dim);font:11px var(--mono)}
+.ent .v{font:600 13px var(--mono);font-variant-numeric:tabular-nums;color:var(--g)}
+.note{display:flex;gap:10px;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--panel2)}
+.note.n-ok{border-color:#2f5b43}.note b{display:block}
+.note p{margin:2px 0 0;color:var(--muted)}
+.nitem{padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--g);border-radius:9px;background:var(--panel2)}
+.nitem b{display:block}.nitem small{color:var(--dim)}
+.msg{font:11.5px var(--mono);padding:3px 0;border-bottom:1px dashed var(--line);word-break:break-all}.msg i{color:var(--mag);font-style:normal}
+.wui{border:1px solid var(--line);border-radius:10px;background:#fff;color:#1b1b1b;padding:14px;display:flex;flex-direction:column;gap:6px}
+.wui h2{margin:0 0 4px;font-size:16px}.wui .r{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #e8e8e8}
+/* net log drawer */
+#netlog{background:var(--panel);border-top:1px solid var(--line);height:210px;display:flex;flex-direction:column;min-height:0}
+#netlog[hidden]{display:none}
+#netlog .nl{flex:1;overflow:auto}
+.nlh{display:flex;gap:10px;align-items:center;padding:6px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);font-weight:600}
+.s2{color:var(--g)}.s4{color:var(--warn)}.s5,.sx{color:var(--err)}
+/* modal */
+#modal{position:fixed;inset:0;background:rgba(5,6,9,.66);display:grid;place-items:center;z-index:50;padding:16px}
+#modal[hidden]{display:none}
+.mbox{background:var(--panel);border:1px solid var(--line2);border-radius:14px;width:min(640px,100%);max-height:calc(100vh - 40px);display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.mbox header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px}
+.mbox .mb{padding:16px 18px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.mbox footer{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line)}
+.mbox code,.mb code{font:12px var(--mono);background:var(--bg);padding:1px 5px;border-radius:4px;color:var(--g)}
+.mb ul{margin:4px 0;padding-left:18px;color:var(--muted)}.mb li{margin:2px 0}.mb h4{margin:6px 0 0}
+@media (max-width:900px){
+  #side{width:58px;padding:10px 6px}#side .cat h4,#side .pal span{display:none}.pal{justify-content:center;padding:6px}
+  #insp{position:absolute;right:0;top:0;bottom:0;width:min(100%,520px);z-index:15;box-shadow:-14px 0 30px rgba(0,0,0,.5)}
+  #hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){.fan,.pulse{animation:none}.toast{animation:none}}
+</style>
+<div id="app">
+ <header id="top">
+  <div class="logo"><i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.8a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/></svg></i>ESP Home Lab</div>
+  <button class="btn pri" id="bRun" title="Spustit / pozastavit simulaci"><svg viewBox="0 0 24 24" id="bRunI"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><span id="bRunT">Pauza</span></button>
+  <select class="sel" id="speed" aria-label="Rychlost simulace"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select>
+  <span class="chip" title="Simulovaný čas"><span class="dot ok" id="runDot"></span><b id="clk">11:45:00</b></span>
+  <span class="chip" title="Okamžitý příkon spotřebičů">⚡ <b id="pw">0 W</b></span>
+  <span class="chip" id="chOnline" title="ESP online">ESP online <b id="onl">0/0</b></span>
+  <span class="sp"></span>
+  <button class="btn" id="bEnv">Prostředí</button>
+  <button class="btn" id="bSec">Secrets</button>
+  <button class="btn" id="bNet">Síťový provoz</button>
+  <button class="btn" id="bHelp">Nápověda</button>
+  <button class="btn" id="bExp" title="Uložit scénu do souboru">Export</button>
+  <label class="btn" title="Načíst scénu">Import<input type="file" id="fImp" accept="application/json" hidden></label>
+  <button class="btn danger" id="bReset">Obnovit ukázku</button>
+ </header>
+ <div id="main">
+  <aside id="side" aria-label="Paleta prvků"></aside>
+  <section id="stage">
+   <div id="vp"><div id="world"><svg id="wires" width="1" height="1"></svg><div id="nodes"></div></div></div>
+   <div id="hud"><button class="btn" id="zIn" aria-label="Přiblížit">+</button><button class="btn" id="zOut" aria-label="Oddálit">−</button><button class="btn" id="zFit">Vyplnit</button></div>
+   <div id="hint">Tažením z kolečka uzlu vytvoříš spojení · Del maže · kolečko myši zoomuje</div>
+   <div id="envp" hidden></div>
+   <div id="toasts"></div>
+  </section>
+  <aside id="insp" hidden></aside>
+ </div>
+ <section id="netlog" hidden><div class="nlh"><span>Síťový provoz</span><span class="sp" style="flex:1"></span><button class="btn sm" id="nlClr">Vymazat</button><button class="btn sm ghost" id="nlX">✕</button></div><div class="nl wrapx"><table class="t"><thead><tr><th>#</th><th>Čas</th><th>Zdroj</th><th>Cíl</th><th>Proto</th><th>Info</th><th>Stav</th></tr></thead><tbody id="nlb"></tbody></table></div></section>
+</div>
+<div id="modal" hidden></div>
+<script>
+'use strict';
+/* ================= utils ================= */
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+function h(tag,attrs,...kids){const e=document.createElement(tag);const late={};attrs=attrs||{};
+  for(const k in attrs){const v=attrs[k];if(v==null||v===false)continue;
+    if(k==='class')e.className=v;else if(k==='style')e.style.cssText=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);
+    else if(k==='html')e.innerHTML=v;else if(k==='value'||k==='checked'||k==='selected'||k==='disabled')late[k]=v;else e.setAttribute(k,v===true?'':v);}
+  for(const c of kids.flat(3)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(c));}
+  for(const k in late)e[k]=late[k];return e;}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let _id=0;const uid=p=>p+(++_id).toString(36)+Math.random().toString(36).slice(2,5);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const pad=(n,l=2)=>String(n).padStart(l,'0');
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const slug=s=>String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
+function parseDuration(v,def=0){if(typeof v==='number')return v;if(typeof v!=='string')return def;const m=/^\s*([\d.]+)\s*(ms|s|sec|min|m|h|d)?\s*$/i.exec(v);if(!m)return def;const n=parseFloat(m[1]);const u=(m[2]||'ms').toLowerCase();return n*({ms:1,s:1000,sec:1000,min:60000,m:60000,h:3600000,d:86400000}[u]);}
+function fmtClock(ms){const d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());}
+function fmtUp(ms){const s=Math.floor(ms/1000);return pad(Math.floor(s/3600))+':'+pad(Math.floor(s/60)%60)+':'+pad(s%60)+'.'+pad(Math.floor(ms%1000),3);}
+function sprintf(f,args){let i=0;return String(f).replace(/%([-+0 ]*)(\d+)?(?:\.(\d+))?([dfisuxXc%])/g,(m,fl,w,pr,c)=>{if(c==='%')return'%';let v=args[i++];let s;
+  if(c==='d'||c==='i'||c==='u')s=String(Math.trunc(Number(v)));else if(c==='f')s=Number(v).toFixed(pr==null?6:+pr);else if(c==='x')s=Math.trunc(v).toString(16);else if(c==='X')s=Math.trunc(v).toString(16).toUpperCase();else if(c==='c')s=String.fromCharCode(v);else s=String(v);
+  if(w){s=fl.includes('-')?s.padEnd(+w):s.padStart(+w,fl.includes('0')?'0':' ');}return s;});}
+const ipOk=s=>/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(s)&&s.split('.').every(x=>+x<=255);
+const ip2n=s=>s.split('.').reduce((a,x)=>a*256+(+x),0);
+const inSubnet=(ip,rip,mask)=>ipOk(ip)&&ipOk(rip)&&ipOk(mask)&&((ip2n(ip)&ip2n(mask))>>>0)===((ip2n(rip)&ip2n(mask))>>>0);
+const randMac=()=>'DC:4F:22:'+[0,0,0].map(()=>pad(Math.floor(rnd(0,255)).toString(16).toUpperCase())).join(':');
+const parseQuery=qs=>{const o={};(qs||'').replace(/^\?/,'').split('&').filter(Boolean).forEach(p=>{const i=p.indexOf('=');const k=decodeURIComponent(i<0?p:p.slice(0,i));o[k]=i<0?'':decodeURIComponent(p.slice(i+1).replace(/\+/g,' '));});return o;};
+
+/* ================= YAML (podmnožina pro ESPHome) ================= */
+class YErr extends Error{constructor(line,msg){super(msg);this.line=line;}}
+const KEY_RE=/^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s#:'"\[\]{}\-!|>&*%@`][^:#]*?)\s*:(?:\s+(.*)|\s*)$/;
+function stripC(s){let q=null;for(let i=0;i<s.length;i++){const c=s[i];
+  if(q){if(q==='"'&&c==='\\'){i++;continue;}if(c===q){if(q==="'"&&s[i+1]==="'"){i++;continue;}q=null;}continue;}
+  if((c==='"'||c==="'")&&(i===0||/[\s\[{,:]/.test(s[i-1]))){q=c;continue;}
+  if(c==='#'&&(i===0||/\s/.test(s[i-1])))return s.slice(0,i).trimEnd();}
+  return s.trimEnd();}
+function unq(k){k=k.trim();if(k[0]==='"')try{return JSON.parse(k);}catch(e){return k.slice(1,-1);}if(k[0]==="'")return k.slice(1,-1).replace(/''/g,"'");return k;}
+function parseScalar(s,ln){s=s.trim();let m;
+  if((m=/^!secret\s+(\S+)$/.exec(s)))return{__secret:m[1]};
+  if((m=/^!lambda\s*([\s\S]*)$/.exec(s))){let c=m[1].trim();if((c[0]==='"'||c[0]==="'")&&c[c.length-1]===c[0])c=unq(c);return{__lambda:c};}
+  if(s[0]==='['||s[0]==='{'){const r=flow(s,0,ln);if(s.slice(r[1]).trim())throw new YErr(ln,'Nečekaný text za koncem seznamu/objektu');return r[0];}
+  if(s[0]==='"'){if(s.length<2||s[s.length-1]!=='"')throw new YErr(ln,'Neuzavřený řetězec (chybí ")');try{return JSON.parse(s);}catch(e){return s.slice(1,-1);}}
+  if(s[0]==="'"){if(s.length<2||s[s.length-1]!=="'")throw new YErr(ln,"Neuzavřený řetězec (chybí ')");return s.slice(1,-1).replace(/''/g,"'");}
+  if(/^(true|on|yes)$/i.test(s))return true;if(/^(false|off|no)$/i.test(s))return false;if(/^(null|~)$/i.test(s)||s==='')return null;
+  if(/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(s))return parseFloat(s);if(/^0x[0-9a-f]+$/i.test(s))return parseInt(s,16);
+  return s;}
+function flow(s,i,ln){const ws=()=>{while(i<s.length&&/\s/.test(s[i]))i++;};ws();
+  if(s[i]==='['){i++;const a=[];ws();if(s[i]===']')return[a,i+1];
+    for(;;){const r=flow(s,i,ln);a.push(r[0]);i=r[1];ws();if(s[i]===','){i++;ws();if(s[i]===']')return[a,i+1];continue;}if(s[i]===']')return[a,i+1];throw new YErr(ln,'Chyba v seznamu [ … ]');}}
+  if(s[i]==='{'){i++;const o={};ws();if(s[i]==='}')return[o,i+1];
+    for(;;){ws();const k=fscalar(s,i,ln,true);i=k[1];ws();if(s[i]!==':')throw new YErr(ln,'Chyba v objektu { … } (chybí dvojtečka)');i++;const r=flow(s,i,ln);o[k[0]]=r[0];i=r[1];ws();if(s[i]===','){i++;continue;}if(s[i]==='}')return[o,i+1];throw new YErr(ln,'Chyba v objektu { … }');}}
+  return fscalar(s,i,ln,false);}
+function fscalar(s,i,ln,isKey){while(i<s.length&&/\s/.test(s[i]))i++;
+  if(s[i]==='"'||s[i]==="'"){const q=s[i];let j=i+1;while(j<s.length&&s[j]!==q){if(q==='"'&&s[j]==='\\')j++;j++;}if(j>=s.length)throw new YErr(ln,'Neuzavřený řetězec');const tok=s.slice(i,j+1);return[isKey?unq(tok):parseScalar(tok,ln),j+1];}
+  let j=i;while(j<s.length&&!',]}'.includes(s[j])&&!(isKey&&s[j]===':'))j++;const tok=s.slice(i,j).trim();return[isKey?tok:parseScalar(tok,ln),j];}
+function parseYAML(src){
+  const raw=String(src).replace(/\r/g,'').split('\n');let p=0;
+  const blank=s=>/^\s*(#.*)?$/.test(s),ind=s=>s.match(/^ */)[0].length,seqStart=t=>/^-(\s|$)/.test(t);
+  const skip=()=>{while(p<raw.length&&blank(raw[p]))p++;};
+  for(let i=0;i<raw.length;i++)if(/^\s*\t/.test(raw[i]))throw new YErr(i+1,'Tabulátory nejsou ve YAML povoleny – použij mezery');
+  function block(n){skip();if(p>=raw.length)return null;const t=raw[p].slice(n);return seqStart(t)?seq(n):map(n);}
+  function seq(n){const arr=[];for(;;){skip();if(p>=raw.length)break;const line=raw[p],i=ind(line);if(i<n)break;if(i>n)throw new YErr(p+1,'Neočekávané odsazení');
+      const t=line.slice(i);if(!seqStart(t))break;const rest=t.slice(1),cs=stripC(rest.trim());
+      if(cs===''){p++;skip();if(p<raw.length&&ind(raw[p])>n)arr.push(block(ind(raw[p])));else arr.push(null);continue;}
+      const off=i+1+(rest.length-rest.trimStart().length);
+      if(KEY_RE.test(cs)){raw[p]=' '.repeat(off)+rest.trim();arr.push(map(off));}
+      else if(seqStart(cs)){raw[p]=' '.repeat(off)+rest.trim();arr.push(seq(off));}
+      else{p++;arr.push(parseScalar(cs,p));}}
+    return arr;}
+  function bscalar(rest,n){const tagged=/^!lambda/.test(rest);const style=/[|>]/.exec(rest)[0];p++;const lines=[];let bi=-1;
+    while(p<raw.length){const l=raw[p];if(/^\s*$/.test(l)){lines.push('');p++;continue;}const i=ind(l);if(i<=n)break;if(bi<0)bi=i;lines.push(l.slice(Math.min(bi,i)));p++;}
+    while(lines.length&&lines[lines.length-1]==='')lines.pop();let txt=lines.join('\n');if(style==='>')txt=txt.replace(/\n(?!\n)/g,' ');return tagged?{__lambda:txt}:txt;}
+  function map(n){const o={};for(;;){skip();if(p>=raw.length)break;const line=raw[p],i=ind(line);if(i<n)break;
+      if(i>n)throw new YErr(p+1,'Neočekávané odsazení (zkontroluj mezery)');
+      const t=stripC(line.slice(i));if(seqStart(t))break;const m=KEY_RE.exec(t);if(!m)throw new YErr(p+1,'Očekáván zápis „klíč: hodnota“ (chybí dvojtečka nebo mezera za ní?)');
+      const key=unq(m[1]),rest=(m[2]||'').trim(),ln=p+1;if(Object.prototype.hasOwnProperty.call(o,key))throw new YErr(ln,'Duplicitní klíč „'+key+'“');
+      if(rest===''){p++;skip();let v=null;if(p<raw.length){const ni=ind(raw[p]),nt=raw[p].slice(ni);if(ni>n)v=block(ni);else if(ni===n&&seqStart(nt))v=seq(n);}o[key]=v;}
+      else if(/^(!lambda\s+)?[|>][+-]?\d*$/.test(rest))o[key]=bscalar(rest,n);
+      else{p++;o[key]=parseScalar(rest,ln);}}
+    return o;}
+  skip();if(p>=raw.length)return {};const first=ind(raw[p]);const r=block(first);skip();if(p<raw.length)throw new YErr(p+1,'Neočekávané odsazení');return r;}
+function lineOf(text,needle){if(!needle)return 0;const ls=String(text).split('\n');const re=needle instanceof RegExp?needle:null;for(let i=0;i<ls.length;i++){if(re?re.test(ls[i]):ls[i].includes(needle))return i+1;}return 0;}
+/* resolve !secret & ${subst} */
+function resolveCfg(doc,secrets){const errs=[];const subs={};
+  if(doc.substitutions&&typeof doc.substitutions==='object')for(const k in doc.substitutions)subs[k]=doc.substitutions[k];
+  const rs=s=>s.replace(/\$\{([\w]+)\}/g,(m,k)=>{if(k in subs)return String(subs[k]);errs.push('Substituce ${'+k+'} není definována');return m;});
+  const w=v=>{if(typeof v==='string')return rs(v);if(Array.isArray(v))return v.map(w);if(v&&typeof v==='object'){if(v.__secret){if(!(v.__secret in secrets)){errs.push('Secret „'+v.__secret+'“ není definován (tlačítko Secrets nahoře)');return'';}return secrets[v.__secret];}if(v.__lambda!==undefined)return v;const o={};for(const k in v)o[k]=w(v[k]);return o;}return v;};
+  return{cfg:w(doc),errs};}
+/* ================= model ================= */
+const PINS=[{d:'D0',g:16},{d:'D1',g:5},{d:'D2',g:4},{d:'D3',g:0},{d:'D4',g:2},{d:'D5',g:14},{d:'D6',g:12},{d:'D7',g:13},{d:'D8',g:15},{d:'RX',g:3},{d:'TX',g:1},{d:'A0',g:'A0'}];
+const D2G=Object.fromEntries(PINS.map(p=>[p.d,p.g]));
+const G2D=Object.fromEntries(PINS.map(p=>[p.g,p.d]));
+const VALID_G=[0,1,2,3,4,5,12,13,14,15,16];
+const gname=g=>g==='A0'?'A0':(G2D[g]?G2D[g]+' (GPIO'+g+')':'GPIO'+g);
+function pinSpec(v){
+  const o=(v&&typeof v==='object'&&!Array.isArray(v))?v:{number:v};const n=o.number;let g;
+  if(typeof n==='number')g=n;else if(typeof n==='string'){const s=n.trim().toUpperCase();let m;if((m=/^GPIO(\d+)$/.exec(s)))g=+m[1];else if(/^\d+$/.test(s))g=+s;else if(s in D2G)g=D2G[s];}
+  const mode=o.mode;const ms=typeof mode==='string'?mode.toUpperCase():'';
+  const r={g,inv:!!o.inverted,pullup:/PULLUP/.test(ms)||(mode&&mode.pullup===true)};
+  if(g===undefined)r.err='Neplatný pin „'+(typeof n==='object'?JSON.stringify(n):n)+'“';
+  else if(g!=='A0'&&!VALID_G.includes(g))r.err=(g>=6&&g<=11)?'GPIO'+g+' je připojen k flash paměti a nelze ho použít':'GPIO'+g+' neexistuje na ESP8266';
+  return r;}
+const ROOMS=['Obývák','Kuchyň','Ložnice','Dílna'];
+const TYPES={
+  router:{label:'Wi‑Fi router',cat:'net',w:224},esp:{label:'ESP-12F',cat:'mcu',w:288},pc:{label:'Počítač',cat:'net',w:224},rpi:{label:'Raspberry Pi',cat:'net',w:224},
+  dht11:{label:'DHT11',cat:'sensor',w:200,prefer:['D2','D3','D1']},pir:{label:'PIR HC-SR501',cat:'sensor',w:200,prefer:['D6','D7','D5']},
+  button:{label:'Tlačítko',cat:'sensor',w:200,prefer:['D1','D2','D5']},door:{label:'Dveřní kontakt',cat:'sensor',w:200,prefer:['D7','D6','D2']},ldr:{label:'Fotorezistor (LDR)',cat:'sensor',w:200,prefer:['A0']},
+  led:{label:'LED',cat:'out',w:200,prefer:['D5','D6','D7','D8','D0']},relay:{label:'Relé modul',cat:'out',w:200,prefer:['D7','D6','D5','D8','D0']},buzzer:{label:'Bzučák',cat:'out',w:200,prefer:['D8','D0','D5']},
+  lamp:{label:'Chytrá žárovka',cat:'app',w:200,watts:9},heater:{label:'Topidlo',cat:'app',w:200,watts:1800},fan:{label:'Ventilátor',cat:'app',w:200,watts:40},kettle:{label:'Rychlovarná konvice',cat:'app',w:200,watts:2000}};
+const isNet=n=>n.type==='router'||n.type==='esp'||n.type==='pc'||n.type==='rpi';
+const isPeriph=n=>!isNet(n);
+const isApp=n=>TYPES[n.type].cat==='app';
+let S=null;const RT={},FW={};
+const N=id=>S.nodes.find(n=>n.id===id);
+const rt=id=>RT[id]||(RT[id]={pins:{},pwm:{},leases:{},gotify:[],unread:0});
+function fwOf(id){return FW[id]||(FW[id]=new Firmware(id));}
+function rootEsp(n){let c=n,g=0;while(c&&c.type!=='esp'&&g++<4)c=c.props.parent?N(c.props.parent):null;return c&&c.type==='esp'?c:null;}
+function gOf(n){return n.props.pin?D2G[n.props.pin]:undefined;}
+function relayOn(n){const p=n.props.parent&&N(n.props.parent);if(!p||p.type!=='esp')return false;const g=gOf(n);if(g==null)return false;const r=rt(p.id);const lvl=r.pwm[g]!=null?r.pwm[g]>0.5:!!r.pins[g];return n.props.active==='low'?!lvl:lvl;}
+function outLevel(n){const p=n.props.parent&&N(n.props.parent);if(!p)return 0;
+  if(p.type==='relay')return relayOn(p)?1:0;
+  if(p.type==='esp'){const g=gOf(n);if(g==null)return 0;const r=rt(p.id);return r.pwm[g]!=null?r.pwm[g]:(r.pins[g]?1:0);}return 0;}
+const appOn=n=>outLevel(n)>0.5;
+function readPin(espId,g,pullup){
+  for(const n of S.nodes){if(n.props.parent!==espId||gOf(n)!==g)continue;const r=rt(n.id);
+    if(n.type==='pir')return r.motion?1:0;
+    if(n.type==='button'||n.type==='door'){const act=n.type==='button'?!!r.pressed:!r.open;return n.props.wiring==='gnd'?(act?0:(pullup?1:0)):(act?1:0);}}
+  return pullup?1:0;}
+function envOf(espId){const n=N(espId);return S.env.rooms[(n&&n.props.room)||ROOMS[0]]||S.env.rooms[ROOMS[0]];}
+function readDht(espId,g){const n=S.nodes.find(x=>x.type==='dht11'&&x.props.parent===espId&&gOf(x)===g);if(!n)return null;
+  const e=envOf(espId);const q=v=>Math.round(v+rnd(-.45,.45));return{t:clamp(q(e.temp),0,50),h:clamp(q(e.hum),20,90)};}
+function readAdc(espId){const n=S.nodes.find(x=>x.type==='ldr'&&x.props.parent===espId&&gOf(x)==='A0');if(!n)return null;
+  const e=envOf(espId);return clamp(e.luxTotal/1000+rnd(-.008,.008),0,1);}
+/* ---------- prostředí ---------- */
+function envStep(dt){ // dt v sekundách (sim)
+  const E=S.env;for(const r of ROOMS){const R=E.rooms[r];R.heat=0;R.humAdd=0;R.luxAdd=0;}
+  for(const n of S.nodes){if(!isApp(n)||!appOn(n))continue;const e=rootEsp(n);if(!e)continue;const R=E.rooms[e.props.room];if(!R)continue;
+    if(n.type==='heater'){R.heat+=0.035*(n.props.watts/1800);R.humAdd-=0.01;}
+    else if(n.type==='fan'){R.heat-=0.004;R.humAdd-=0.02;}
+    else if(n.type==='kettle'){R.heat+=0.004;R.humAdd+=0.08;}
+    else if(n.type==='lamp')R.luxAdd+=300;}
+  for(const r of ROOMS){const R=E.rooms[r];
+    R.temp+=((E.outside-R.temp)*0.0004+R.heat)*dt;R.temp=clamp(R.temp,-20,45);
+    R.hum+=((R.humBase-R.hum)*0.002+R.humAdd)*dt;R.hum=clamp(R.hum,8,98);
+    R.luxTotal=R.lux+R.luxAdd;}
+  if(E.autoPeople){for(const n of S.nodes){if(n.type!=='pir'||!n.props.parent)continue;const r=rt(n.id);
+    if(r.motionUntil&&sim.t>r.motionUntil){r.motion=false;r.motionUntil=0;}
+    if(!r.motion&&Math.random()<0.006*dt*(n.props.auto===false?0:1)&&n.props.auto!==false){r.motion=true;r.motionUntil=sim.t+rnd(4000,14000);}}}
+  for(const n of S.nodes){if(n.type==='pir'){const r=rt(n.id);if(r.motion&&r.motionUntil&&sim.t>r.motionUntil){r.motion=false;r.motionUntil=0;}}}}
+function totalWatts(){let w=0;for(const n of S.nodes){if(isApp(n)&&appOn(n))w+=n.props.watts||TYPES[n.type].watts;else if(n.type==='esp'&&FW[n.id]&&FW[n.id].running)w+=0.8;}return w;}
+/* ---------- simulační hodiny ---------- */
+const sim={running:true,speed:1,t:0,timers:[],clock:new Date(2026,10,17,11,45,0).getTime(),
+  sleep(ms){return new Promise(res=>this.timers.push({at:this.t+Math.max(0,ms),res}));}};
+/* ---------- síť ---------- */
+const netlog=[];let netlogSeq=0;const packets=[];
+function nlog(src,dst,proto,info,status){netlog.push({n:++netlogSeq,t:sim.clock,src,dst,proto,info,status});if(netlog.length>400)netlog.shift();}
+function animate(aId,bId,color){if(!aId||!bId||aId===bId)return;packets.push({path:[aId,'__router__',bId],t0:performance.now(),color:color||'#2fd27a',dur:520});if(packets.length>60)packets.shift();}
+function linkedRouter(n){if(n.type==='router')return n;const l=S.links.find(l=>l.a===n.id||l.b===n.id);if(!l)return null;const o=N(l.a===n.id?l.b:l.a);return o&&o.type==='router'?o:null;}
+function routerOf(n){if(n.type==='esp'){const f=FW[n.id];return f&&f.running&&f.wifi.ok?N(f.wifi.router):null;}const r=linkedRouter(n);return r;}
+function devIp(n){if(n.type==='esp'){const f=FW[n.id];return f&&f.wifi.ok?f.wifi.ip:null;}return n.props.ip;}
+function devUp(n){if(n.props.power===false)return false;if(n.type==='esp'){const f=FW[n.id];return !!(f&&f.running&&f.wifi.ok);}if(n.type==='router')return true;return !!linkedRouter(n)&&linkedRouter(n).props.power!==false;}
+function hostnameOf(n){if(n.type==='esp'){const f=FW[n.id];return f&&f.cfg&&f.cfg.esphome&&f.cfg.esphome.name||null;}return n.props.hostname||null;}
+function locate(src,host){host=host.toLowerCase();
+  if(host==='localhost'||host==='127.0.0.1')return{node:src,ip:devIp(src)||'127.0.0.1',local:true};
+  let ip=null,node=null;
+  if(ipOk(host)){ip=host;node=S.nodes.find(n=>isNet(n)&&devIp(n)===ip);
+    if(!node){const priv=/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);return priv?{unreachable:true,ip}:{external:true,ip};}}
+  else if(host.endsWith('.local')){const nm=host.slice(0,-6);node=S.nodes.find(n=>isNet(n)&&devUp(n)&&hostnameOf(n)===nm&&routerOf(n)&&routerOf(n)===routerOf(src));if(!node)return{dns:true};ip=devIp(node);}
+  else{const r=routerOf(src);if(r&&r.props.internet!==false)return{external:true,ip:'142.250.'+(host.length%200+10)+'.'+(host.charCodeAt(0)%200+10)};return{dns:true};}
+  if(!devUp(node))return{unreachable:true,ip};
+  const rs=routerOf(src),rd=routerOf(node);
+  if(!rs||!rd||rs!==rd)return{unreachable:true,ip};
+  if(node.type!=='router'&&!inSubnet(ip,rs.props.ip,rs.props.mask))return{unreachable:true,ip};
+  const sip=devIp(src);if(src.type!=='router'&&sip&&!inSubnet(sip,rs.props.ip,rs.props.mask))return{unreachable:true,ip};
+  return{node,ip};}
+function listen(node,port){
+  if(node.type==='esp'){const f=FW[node.id];if(!f||!f.running||!f.cfg)return null;const c=f.cfg;
+    if(c.web_server&&port===(+(c.web_server.port)||80))return{kind:'http',handler:r=>f.webHandler(r)};
+    if(c.api!==undefined&&port===6053)return{kind:'tcp'};if(c.ota!==undefined&&port===8266)return{kind:'tcp'};return null;}
+  if(node.type==='router'){if(port===80)return{kind:'http',handler:()=>({status:200,headers:{'content-type':'text/html'},body:'<html><title>'+esc(node.props.ssid)+' – router</title><h1>Router '+esc(node.props.ssid)+'</h1><p>DHCP klientů: '+Object.keys(rt(node.id).leases).length+'</p></html>'})};return null;}
+  const sv=node.props.services||{};
+  if(sv.gotify&&sv.gotify.on&&port===+sv.gotify.port)return{kind:'http',handler:r=>gotifyHandler(node,r)};
+  if(sv.echo&&sv.echo.on&&port===+sv.echo.port)return{kind:'http',handler:r=>echoHandler(node,r)};
+  if(sv.mqtt&&sv.mqtt.on&&port===+sv.mqtt.port)return{kind:'mqtt'};
+  if(node.type==='rpi'&&port===22)return{kind:'tcp'};
+  return null;}
+const jres=(status,obj)=>({status,headers:{'content-type':'application/json'},body:JSON.stringify(obj)});
+async function netRequest(src,o){
+  const t0=sim.t;const m=/^(https?):\/\/([^\/:?#]+)(?::(\d+))?([^?#]*)(\?[^#]*)?/i.exec(o.url||'');
+  const fail=(e,dst)=>{nlog(src.props.name||src.id,dst||(m&&m[2])||'?','HTTP',(o.method||'GET')+' '+(m?m[4]||'/':'?'),e);return{ok:false,err:e};};
+  if(!m)return fail('invalid URL');const scheme=m[1].toLowerCase(),host=m[2],port=+(m[3]||(scheme==='https'?443:80)),path=m[4]||'/',qs=m[5]||'';
+  if(!devUp(src))return fail('network down');const timeout=o.timeout||5000;const loc=locate(src,host);
+  if(loc.dns){await sim.sleep(Math.min(timeout,150));return fail('DNS lookup failed');}
+  if(loc.unreachable){await sim.sleep(timeout);return fail('timeout',loc.ip);}
+  const lat=rnd(4,22);
+  if(loc.external){const r=linkedRouter(src)||routerOf(src);animate(src.id,r&&r.id);await sim.sleep(lat+25);nlog(src.props.name||src.id,host,'HTTP',(o.method||'GET')+' '+path,200);return{ok:true,status:200,body:'{"status":"ok"}',headers:{},ms:sim.t-t0};}
+  animate(src.id,loc.node.id);await sim.sleep(lat);const svc=listen(loc.node,port);
+  if(!svc){nlog(src.props.name||src.id,loc.ip+':'+port,'TCP','SYN → RST','refused');return{ok:false,err:'connection refused'};}
+  if(scheme==='https'){nlog(src.props.name||src.id,loc.ip+':'+port,'TLS','ClientHello','handshake failed');return{ok:false,err:'SSL handshake failed (server nepodporuje TLS)'};}
+  if(svc.kind!=='http'){nlog(src.props.name||src.id,loc.ip+':'+port,'TCP','HTTP na ne-HTTP portu','empty reply');return{ok:false,err:'empty reply from server'};}
+  const hdr={};for(const k in (o.headers||{}))hdr[k.toLowerCase()]=String(o.headers[k]);
+  let resp;try{resp=await svc.handler({method:(o.method||'GET').toUpperCase(),path,qs,query:parseQuery(qs),headers:hdr,body:o.body==null?'':String(o.body),srcIp:devIp(src),srcName:src.props.name||src.id});}catch(e){resp={status:500,body:'Internal error: '+e.message};}
+  await sim.sleep(lat);animate(loc.node.id,src.id,'#58c4f5');
+  const code=resp.status;nlog(src.props.name||src.id,(loc.node.props.name||loc.ip)+':'+port,'HTTP',(o.method||'GET')+' '+path+qs.slice(0,40),code);
+  return{ok:true,status:code,headers:resp.headers||{},body:resp.body==null?'':resp.body,ms:Math.round(sim.t-t0)};}
+async function netPing(src,host){
+  if(!devUp(src))return{ok:false,err:'Network is unreachable'};const loc=locate(src,host);
+  if(loc.dns)return{ok:false,err:'Temporary failure in name resolution'};
+  if(loc.unreachable){await sim.sleep(1000);return{ok:false,err:'Destination Host Unreachable',ip:loc.ip};}
+  if(loc.local){return{ok:true,ms:0.04,ip:loc.ip};}
+  const ms=loc.external?rnd(14,28):rnd(1.5,9);animate(src.id,loc.node&&loc.node.id);await sim.sleep(ms);nlog(src.props.name||src.id,host,'ICMP','echo request','reply');return{ok:true,ms,ip:loc.ip};}
+/* ---------- služby PC / RPi ---------- */
+function gotifyHandler(node,r){const sv=node.props.services.gotify;const R=rt(node.id);
+  const tok=r.query.token||r.headers['x-gotify-key']||'';
+  if(r.path==='/health')return jres(200,{health:'green',database:'green'});
+  if(r.path==='/version')return jres(200,{version:'2.5.0',commit:'sim',buildDate:'2026-01-01'});
+  if(r.path==='/message'){
+    if(!tok||(sv.token&&tok!==sv.token))return jres(401,{error:'Unauthorized',errorCode:401,errorDescription:'you need to provide a valid access token or user credentials to access this api'});
+    if(r.method==='GET')return jres(200,{messages:R.gotify.slice(0,100),paging:{size:R.gotify.length,limit:100,since:0}});
+    if(r.method!=='POST')return jres(405,{error:'Method Not Allowed',errorCode:405});
+    let b={};const ct=r.headers['content-type']||'';
+    try{if(/json/.test(ct))b=JSON.parse(r.body||'{}');else if(/x-www-form/.test(ct)||!r.body)b=Object.fromEntries(new URLSearchParams(r.body||''));else b=JSON.parse(r.body);}catch(e){return jres(400,{error:'Bad Request',errorCode:400,errorDescription:'invalid JSON: '+e.message});}
+    if(!b.message)return jres(400,{error:'Bad Request',errorCode:400,errorDescription:'Field \'message\' is required'});
+    const n={id:(R.gotifySeq=(R.gotifySeq||0)+1),appid:1,message:String(b.message),title:String(b.title||''),priority:+(b.priority||0),date:new Date(sim.clock).toISOString(),from:r.srcName+' ('+r.srcIp+')',t:sim.clock};
+    R.gotify.unshift(n);if(R.gotify.length>200)R.gotify.pop();R.unread++;if(window.UI)UI.gotifyToast(node,n);return jres(200,{id:n.id,appid:1,message:n.message,title:n.title,priority:n.priority,date:n.date});}
+  return jres(404,{error:'Not Found',errorCode:404,errorDescription:'page not found'});}
+function echoHandler(node,r){const R=rt(node.id);R.echo=R.echo||[];R.echo.unshift({t:sim.clock,method:r.method,path:r.path+r.qs,from:r.srcName,body:r.body});if(R.echo.length>60)R.echo.pop();
+  return jres(200,{ok:true,method:r.method,path:r.path,query:r.query,received:r.body.length+' B'});}
+/* ---------- MQTT broker ---------- */
+const BR=id=>{const R=rt(id);return R.broker||(R.broker={clients:new Map(),retained:new Map(),msgs:[]});};
+function topicMatch(f,t){const a=f.split('/'),b=t.split('/');for(let i=0;i<a.length;i++){if(a[i]==='#')return true;if(i>=b.length)return false;if(a[i]!=='+'&&a[i]!==b[i])return false;}return a.length===b.length;}
+function brokerPublish(bid,topic,payload,o){o=o||{};const b=BR(bid);payload=String(payload);
+  b.msgs.push({t:sim.clock,topic,payload,retain:!!o.retain,from:o.from||'?'});if(b.msgs.length>300)b.msgs.shift();
+  if(o.retain){if(payload==='')b.retained.delete(topic);else b.retained.set(topic,payload);}
+  for(const c of b.clients.values())if(c.subs.some(f=>topicMatch(f,topic)))sim.sleep(4).then(()=>c.onMessage(topic,payload));}
+function brokerSubscribe(bid,client,filter){const b=BR(bid);if(!client.subs.includes(filter))client.subs.push(filter);
+  for(const[t,p]of b.retained)if(topicMatch(filter,t))sim.sleep(4).then(()=>client.onMessage(t,p));}
+function brokerConnect(bid,client){BR(bid).clients.set(client.id,client);}
+function brokerDisconnect(bid,cid,will){const b=BR(bid);const c=b.clients.get(cid);b.clients.delete(cid);if(c&&will)brokerPublish(bid,will.topic,will.payload,{retain:true,from:cid});}
+function brokerFind(src,host,port){const loc=locate(src,host);if(!loc.node)return{err:'unreachable'};const sv=listen(loc.node,port);if(!sv||sv.kind!=='mqtt')return{err:sv?'wrong protocol':'refused'};return{node:loc.node};}
+/* ================= ESPHome firmware (simulace) ================= */
+const ESPHOME_VER='2026.4.0';
+const LVN={NONE:0,ERROR:1,WARN:2,INFO:3,CONFIG:4,DEBUG:5,VERBOSE:6,VERY_VERBOSE:7},LVL={E:1,W:2,I:3,C:4,D:5,V:6};
+const asList=v=>v==null?[]:Array.isArray(v)?v:[v];
+const Lx=v=>v&&typeof v==='object'&&v.__lambda!==undefined?v.__lambda:null;
+const Lk=v=>typeof v==='string'?v:Lx(v);
+function triggersOf(v){if(v==null)return[];if(Array.isArray(v)){if(v.length&&v.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&'then' in x))return v.map(x=>({c:x,then:asList(x.then)}));return[{c:{},then:v}];}
+  if(typeof v==='object'){if('then' in v)return[{c:v,then:asList(v.then)}];return[{c:{},then:[v]}];}return[];}
+function walkActs(list,fn){asList(list).forEach(a=>{if(!a||typeof a!=='object')return;fn(a);if(a.if&&typeof a.if==='object'){walkActs(a.if.then,fn);walkActs(a.if.else,fn);}if(a.repeat&&typeof a.repeat==='object')walkActs(a.repeat.then,fn);});}
+const ACT_REQ={'http_request.get':'http_request','http_request.post':'http_request','http_request.put':'http_request','http_request.patch':'http_request','http_request.delete':'http_request','mqtt.publish':'mqtt'};
+const ACT_ID={'switch.turn_on':'switch','switch.turn_off':'switch','switch.toggle':'switch','light.turn_on':'light','light.turn_off':'light','light.toggle':'light','output.turn_on':'output','output.turn_off':'output','output.set_level':'output','script.execute':'script','component.update':'*'};
+const ACT_PLAIN=['delay','lambda','logger.log','if','wait_until','repeat'];
+const COND_OK=['lambda','binary_sensor.is_on','binary_sensor.is_off','switch.is_on','switch.is_off','light.is_on','light.is_off','wifi.connected','mqtt.connected','and','or','not','sensor.in_range'];
+const LAMBDA_CACHE=new Map();
+function lambdaFn(code){let f=LAMBDA_CACHE.get(code);if(f)return f;
+  const src=code.replace(/\b(?:float|double|int|bool|auto|uint8_t|uint16_t|uint32_t|int32_t|int64_t|size_t|std::string|String)\s+([A-Za-z_]\w*)\s*(?==|;)/g,'let $1 ').replace(/(\d)f\b/g,'$1').replace(/\bisnan\(/g,'Number.isNaN(').replace(/\bstatic\s+/g,'').replace(/->/g,'.');
+  f=new Function('id','x','ESP_LOGD','ESP_LOGI','ESP_LOGW','ESP_LOGE','ESP_LOGV','ESP_LOGC','millis','root','NAN','with(Math){\n'+src+'\n}');LAMBDA_CACHE.set(code,f);return f;}
+function compileConfig(node){
+  const yaml=node.props.yaml||'';const probs=[];const P=(level,msg,needle)=>probs.push({level,msg,line:lineOf(yaml,needle)||1});
+  let doc;try{doc=parseYAML(yaml);}catch(e){return{cfg:null,plan:null,probs:[{level:'error',msg:e.message,line:e.line||1}]};}
+  if(!doc||typeof doc!=='object'||Array.isArray(doc))return{cfg:null,plan:null,probs:[{level:'error',msg:'Konfigurace musí být YAML objekt (klíč: hodnota)',line:1}]};
+  const rr=resolveCfg(doc,S.secrets);rr.errs.forEach(m=>P('error',m,m.includes('Secret')?'!secret':'${'));const cfg=rr.cfg;
+  const plan={ents:[],groups:[],intervals:[],scripts:{}};const ids=new Map();const pinUse=new Map();
+  const KNOWN=['esphome','esp8266','wifi','logger','api','ota','web_server','mqtt','http_request','sensor','binary_sensor','switch','light','output','interval','script','time','status_led','substitutions','captive_portal','mdns'];
+  for(const k in cfg)if(!KNOWN.includes(k))P('warn','Komponenta „'+k+'“ není v simulátoru podporována (ignoruje se).',new RegExp('^'+k+':'));
+  const es=cfg.esphome;
+  if(!es||typeof es!=='object')P('error','Chybí sekce esphome: s položkou name:','esphome');
+  else{if(!es.name)P('error','esphome: chybí „name“',/^esphome:/);
+    else if(!/^[a-z0-9][a-z0-9-]*$/.test(String(es.name))||String(es.name).length>31)P('error','Název zařízení smí obsahovat jen malá písmena a–z, čísla a pomlčky (max. 31 znaků), ne podtržítka: „'+es.name+'“',/^\s+name:/);
+    if(es.min_version){const a=String(es.min_version).split('.').map(Number),b=ESPHOME_VER.split('.').map(Number);let bad=false;for(let i=0;i<3;i++){if((a[i]||0)>b[i]){bad=true;break;}if((a[i]||0)<b[i])break;}if(bad)P('error','Konfigurace vyžaduje ESPHome ≥ '+es.min_version+', simulátor emuluje '+ESPHOME_VER,'min_version');}}
+  if(!cfg.esp8266)P('error',cfg.esp32?'Tento simulátor emuluje ESP8266-12F – použij sekci esp8266: místo esp32:':'Chybí sekce esp8266: (board: nodemcuv2)',cfg.esp32?'esp32':1);
+  const w=cfg.wifi;
+  if(w&&typeof w==='object'){if(!w.ssid&&!w.networks)P('error','wifi: chybí „ssid“','wifi:');
+    if(w.password!=null&&String(w.password).length&&(String(w.password).length<8||String(w.password).length>63))P('error','Wi‑Fi heslo (WPA) musí mít 8–63 znaků – zkontroluj Secrets','password');
+    if(w.manual_ip){const m=w.manual_ip;for(const k of['static_ip','gateway','subnet'])if(!m[k]||!ipOk(String(m[k])))P('error','wifi.manual_ip.'+k+' musí být platná IPv4 adresa',k);}}
+  for(const k of['api','ota','web_server','mqtt','http_request'])if(k in cfg&&!(w&&typeof w==='object'))P('error','Komponenta „'+k+'“ vyžaduje sekci wifi:',new RegExp('^'+k+':'));
+  if(cfg.mqtt&&!cfg.mqtt.broker)P('error','mqtt: chybí „broker“',/^mqtt:/);
+  if(cfg.logger&&cfg.logger.level&&!(String(cfg.logger.level).toUpperCase() in LVN))P('error','Neplatná úroveň logger.level: '+cfg.logger.level,'level:');
+  const usePin=(spec,what,needle)=>{if(spec.err){P('error',what+': '+spec.err,needle);return;}if(pinUse.has(spec.g))P('error','Pin '+gname(spec.g)+' používá víckrát ('+pinUse.get(spec.g)+' a '+what+')',needle);else pinUse.set(spec.g,what);
+    if(spec.g!==2&&!S.nodes.some(n=>n.props.parent===node.id&&gOf(n)===spec.g))P('warn',what+': na pinu '+gname(spec.g)+' není v simulaci nic připojeno',needle);};
+  const mk=(kind,o,extra)=>{const name=typeof o.name==='string'?o.name:null,id=typeof o.id==='string'?o.id:null;
+    if(!name&&!id){P('error','Položka „'+kind+'“ musí mít „name“ nebo „id“',extra&&extra.platform?new RegExp('platform:\\s*'+extra.platform):kind);return null;}
+    const e=Object.assign({kind,o,name,id:id||slug(name),oid:name?slug(name):id,hasId:!!id},extra);if(id){if(ids.has(id))P('error','Duplicitní id „'+id+'“','id: '+id);else ids.set(id,e);}plan.ents.push(e);return e;};
+  const outs={};
+  asList(cfg.output).forEach(o=>{if(!o||typeof o!=='object')return;
+    if(!['esp8266_pwm','gpio'].includes(o.platform)){P('error','output: platforma „'+o.platform+'“ není podporována (esp8266_pwm, gpio)','platform: '+o.platform);return;}
+    if(!o.id){P('error','output musí mít „id“','platform: '+o.platform);return;}
+    const pin=pinSpec(o.pin);usePin(pin,'output '+o.id,'id: '+o.id);const e=mk('output',o,{platform:o.platform,pin,pwm:o.platform==='esp8266_pwm'});if(e)outs[o.id]=e;});
+  asList(cfg.sensor).forEach(s=>{if(!s||typeof s!=='object')return;const pf=s.platform;const ndl=new RegExp('platform:\\s*'+pf);
+    const iv=s.update_interval==='never'?0:parseDuration(s.update_interval||'60s',60000);
+    if(pf==='dht'){const pin=pinSpec(s.pin);usePin(pin,'DHT',ndl);if(s.model&&!['DHT11','DHT22','AUTO_DETECT','DHT22_TYPE2','AM2302','RHT03','SI7021'].includes(String(s.model).toUpperCase()))P('error','Neznámý model DHT: '+s.model,'model');
+      if(iv&&iv<1000)P('warn','DHT11 nelze číst častěji než 1× za sekundu (update_interval)','update_interval');
+      const g={type:'dht',pin,iv,ents:{}};if(s.temperature)g.ents.temp=mk('sensor',s.temperature,{platform:'dht',unit:'°C',acc:1,role:'temp',dev:'temperature'});if(s.humidity)g.ents.hum=mk('sensor',s.humidity,{platform:'dht',unit:'%',acc:0,role:'hum',dev:'humidity'});
+      if(!s.temperature&&!s.humidity)P('error','dht: uveď alespoň temperature: nebo humidity:',ndl);plan.groups.push(g);}
+    else if(pf==='adc'){const pin=pinSpec(s.pin);if(pin.g!=='A0'&&!pin.err)P('error','adc: na ESP8266 je ADC jen na pinu A0',ndl);else if(pin.err)P('error','adc: '+pin.err,ndl);
+      if(pin.g==='A0'&&!S.nodes.some(n=>n.props.parent===node.id&&gOf(n)==='A0'))P('warn','adc: na pinu A0 není v simulaci nic připojeno (např. fotorezistor)',ndl);
+      mk('sensor',s,{platform:'adc',unit:'V',acc:2,iv});}
+    else if(pf==='uptime')mk('sensor',s,{platform:'uptime',unit:'s',acc:0,iv});
+    else if(pf==='wifi_signal')mk('sensor',s,{platform:'wifi_signal',unit:'dBm',acc:0,iv});
+    else if(pf==='template'){if(!Lk(s.lambda)&&s.lambda!==undefined)P('error','template senzor: lambda musí být text',ndl);mk('sensor',s,{platform:'template',unit:s.unit_of_measurement||'',acc:s.accuracy_decimals??1,iv:s.update_interval?iv:60000});}
+    else P('error','sensor: platforma „'+pf+'“ není podporována (dht, adc, uptime, wifi_signal, template)',pf?ndl:'sensor:');});
+  asList(cfg.binary_sensor).forEach(s=>{if(!s||typeof s!=='object')return;const pf=s.platform;const ndl=new RegExp('platform:\\s*'+pf);
+    if(pf==='gpio'){const pin=pinSpec(s.pin);usePin(pin,'binary_sensor '+(s.name||s.id||''),ndl);mk('binary_sensor',s,{platform:'gpio',pin});}
+    else if(pf==='status'||pf==='template')mk('binary_sensor',s,{platform:pf});
+    else P('error','binary_sensor: platforma „'+pf+'“ není podporována (gpio, status, template)',ndl);});
+  asList(cfg.switch).forEach(s=>{if(!s||typeof s!=='object')return;const pf=s.platform;const ndl=new RegExp('platform:\\s*'+pf);
+    if(pf==='gpio'){const pin=pinSpec(s.pin);usePin(pin,'switch '+(s.name||s.id||''),ndl);mk('switch',s,{platform:'gpio',pin});}
+    else if(pf==='output'){if(!s.output||!outs[s.output])P('error','switch.output: output „'+s.output+'“ neexistuje',ndl);mk('switch',s,{platform:'output'});}
+    else if(pf==='template'||pf==='restart')mk('switch',s,{platform:pf});
+    else P('error','switch: platforma „'+pf+'“ není podporována (gpio, output, template, restart)',ndl);});
+  asList(cfg.light).forEach(s=>{if(!s||typeof s!=='object')return;const pf=s.platform;const ndl=new RegExp('platform:\\s*'+pf);
+    if(pf==='monochromatic'||pf==='binary'){if(!s.output||!outs[s.output])P('error','light.output: output „'+s.output+'“ neexistuje (definuj ho v sekci output: s id)',ndl);mk('light',s,{platform:pf});}
+    else P('error','light: platforma „'+pf+'“ není podporována (monochromatic, binary)',ndl);});
+  asList(cfg.interval).forEach(s=>{if(!s||typeof s!=='object')return;if(!s.interval)P('error','interval: chybí „interval“',/^interval:/);else plan.intervals.push({iv:parseDuration(s.interval,1000),then:asList(s.then)});});
+  asList(cfg.script).forEach(s=>{if(!s||typeof s!=='object')return;if(!s.id)P('error','script musí mít „id“','script:');else{ids.set(s.id,{kind:'script'});plan.scripts[s.id]={then:asList(s.then),mode:s.mode||'single'};}});
+  if(cfg.status_led){const pin=pinSpec(cfg.status_led.pin);if(pin.err)P('error','status_led: '+pin.err,'status_led');else plan.status_led=pin;}
+  /* validace akcí */
+  const checkCond=(c,needle)=>{if(!c||typeof c!=='object')return;for(const k in c){if(!COND_OK.includes(k)){P('warn','Podmínka „'+k+'“ není simulována (vyhodnotí se jako nepravda)',k);continue;}
+      if(/^(binary_sensor|switch|light)\.is_/.test(k)){const id=typeof c[k]==='string'?c[k]:c[k]&&c[k].id;if(!ids.has(id))P('error','ID „'+id+'“ neexistuje (podmínka '+k+')',id||k);}
+      if(k==='and'||k==='or')asList(c[k]).forEach(x=>checkCond(x));if(k==='not')checkCond(c[k]);if(k==='lambda'&&!Lk(c[k]))P('error','Podmínka lambda musí obsahovat kód',k);}};
+  const checkActs=list=>walkActs(list,a=>{for(const k in a){
+      if(ACT_REQ[k]){if(!cfg[ACT_REQ[k]])P('error','Akce „'+k+'“ vyžaduje sekci '+ACT_REQ[k]+': v konfiguraci',k);if(k.startsWith('http_request.')&&(!a[k]||!a[k].url))P('error','Akce „'+k+'“ potřebuje „url“',k);}
+      else if(ACT_ID[k]){const id=typeof a[k]==='string'?a[k]:a[k]&&a[k].id;const e=ids.get(id);if(!e)P('error','ID „'+id+'“ neexistuje (akce '+k+')',id?new RegExp(k.replace('.','\\.')+':[\\s\\S]{0,0}|'+id):k);
+        else if(ACT_ID[k]!=='*'&&e.kind!==ACT_ID[k])P('error','ID „'+id+'“ není typu '+ACT_ID[k]+' (akce '+k+')',id);}
+      else if(k==='if'){checkCond(a.if&&a.if.condition);}
+      else if(k==='wait_until'){checkCond(a.wait_until&&(a.wait_until.condition||a.wait_until));}
+      else if(!ACT_PLAIN.includes(k)&&k!=='then')P('warn','Akce „'+k+'“ není simulována (přeskočí se)',k);}});
+  const onKeys={sensor:['on_value','on_value_range','on_raw_value'],binary_sensor:['on_press','on_release','on_state','on_click'],switch:['on_turn_on','on_turn_off','on_state'],light:['on_turn_on','on_turn_off','on_state']};
+  plan.ents.forEach(e=>{const o=e.o;for(const k in o){if(/^on_/.test(k)){if(!(onKeys[e.kind]||[]).includes(k)){P('warn','Trigger „'+k+'“ není simulován',k);continue;}triggersOf(o[k]).forEach(t=>checkActs(t.then));}}
+    if(o.turn_on_action)checkActs(o.turn_on_action);if(o.turn_off_action)checkActs(o.turn_off_action);});
+  plan.intervals.forEach(i=>checkActs(i.then));Object.values(plan.scripts).forEach(s=>checkActs(s.then));
+  if(es){for(const k of['on_boot','on_shutdown'])if(es[k])triggersOf(es[k]).forEach(t=>checkActs(t.then));}
+  if(cfg.mqtt&&cfg.mqtt.on_message)triggersOf(cfg.mqtt.on_message).forEach(t=>{if(!t.c.topic)P('error','mqtt.on_message: chybí „topic“','on_message');checkActs(t.then);});
+  return{cfg,plan,probs,yaml};}
+/* ---------- entita ---------- */
+class Ent{
+  constructor(fw,p){this.fw=fw;this.p=p;this.kind=p.kind;this.name=p.name;this.id=p.id;this.oid=p.oid;this.has=false;this.on=false;this.bright=1;this.pend=null;this.filt=(asList(p.o.filters)).map(f=>({f,buf:[],n:0,v:null}));
+    this._s=this.kind==='sensor'?NaN:false;this.unit=p.unit||(p.o.unit_of_measurement||'');this.acc=p.o.accuracy_decimals??p.acc??1;this.rangeState={};this.pressAt=0;}
+  get state(){return this.kind==='light'?this.on:this._s;}
+  has_state(){return this.has;}
+  get current_values(){const s=this;return{is_on:()=>s.on,get_brightness:()=>s.bright};}
+  get remote_values(){return this.current_values;}
+  publish_state(v){return this.fw.publish(this,v);}
+  turn_on(){this.fw.cmd(this,'turn_on');}turn_off(){this.fw.cmd(this,'turn_off');}toggle(){this.fw.cmd(this,'toggle');}
+  set_level(v){this.fw.cmd(this,'set_level',v);}
+  make_call(){const s=this,c={_st:null,_br:null};c.set_state=v=>{c._st=!!v;return c;};c.set_brightness=v=>{c._br=v;return c;};c.turn_on=()=>{c._st=true;return c;};c.turn_off=()=>{c._st=false;return c;};c.perform=()=>{s.fw.applyLight(s,c._st,c._br);};return c;}
+  fmt(){if(this.kind==='sensor')return Number.isNaN(this._s)?'—':Number(this._s).toFixed(this.acc);if(this.kind==='light')return this.on?'ON':'OFF';return this._s?'ON':'OFF';}
+}
+/* ---------- firmware ---------- */
+class Firmware{
+  constructor(id){this.id=id;this.logs=[];this.seq=0;this.running=false;this.gen=0;this.probs=[];this.reset();}
+  reset(){this.ents=new Map();this.byId={};this.tasks=[];this.cfg=null;this.plan=null;this.wifi={ok:false,ip:null,router:null};this.mqtt={ok:false,client:null,node:null,prefix:''};this.bootAt=sim.t;this.binPolls=[];this.runs=0;}
+  get node(){return N(this.id);}
+  get name(){return this.cfg&&this.cfg.esphome&&this.cfg.esphome.name||'esphome';}
+  stop(){this.gen++;if(this.mqtt&&this.mqtt.ok)this.mqttDrop(true);this.running=false;this.reset();const r=rt(this.id);r.pins={};r.pwm={};}
+  log(lv,tag,msg){if(!this.cfg||!('logger' in this.cfg))return;const lim=LVN[String(this.cfg.logger&&this.cfg.logger.level||'DEBUG').toUpperCase()];if(lim!==undefined&&LVL[lv]>lim)return;
+    this.logs.push({n:++this.seq,t:sim.t-this.bootAt,lv,tag,msg:String(msg)});if(this.logs.length>700)this.logs.shift();}
+  async boot(){
+    this.stop();const gen=this.gen;const node=this.node;if(!node||node.props.power===false)return{ok:false,probs:[]};
+    const c=compileConfig(node);this.probs=c.probs;if(!c.cfg||c.probs.some(p=>p.level==='error'))return{ok:false,probs:c.probs};
+    this.cfg=c.cfg;this.plan=c.plan;this.running=true;this.bootAt=sim.t;const alive=()=>this.gen===gen&&this.running;
+    this.log('I','app','ESPHome version '+ESPHOME_VER+' compiled on '+new Date(sim.clock).toDateString()+', '+fmtClock(sim.clock));
+    this.log('C','esp8266','Board: '+(this.cfg.esp8266.board||'nodemcuv2')+' (ESP8266, 80 MHz, 4 MB flash)');
+    this.log('I','app','Running through setup()...');
+    this.build();
+    const eb=this.cfg.esphome.on_boot;if(eb)triggersOf(eb).forEach(t=>{if((t.c.priority===undefined||t.c.priority>0))this.runActions(t.then,{}).catch(()=>{});});
+    this.startTasks();this.wifiLoop(gen);if(this.cfg.mqtt)this.mqttLoop(gen);
+    return{ok:true,probs:c.probs};}
+  build(){const plan=this.plan;
+    for(const p of plan.ents){const e=new Ent(this,p);this.ents.set(p.id,e);this.byId[p.id]=e;if(p.oid&&!this.byId[p.oid])this.byId[p.oid]=e;}
+    for(const e of this.ents.values()){const p=e.p;
+      if(e.kind==='output'){this.log('C',p.pwm?'output':'output','GPIO Output: '+gname(p.pin.g)+(p.pwm?' (ESP8266 PWM)':''));this.outWrite(e,0);}
+      if(e.kind==='switch'){const rm=String(p.o.restore_mode||'RESTORE_DEFAULT_OFF').toUpperCase();this.log('C','gpio.switch',"GPIO Switch '"+e.name+"'"+(p.pin?' Pin: '+gname(p.pin.g)+(p.pin.inv?' (inverted)':''):''));
+        if(p.platform==='gpio'&&p.pin&&p.pin.inv)this.pinWrite(p.pin.g,1);this.setSwitch(e,rm==='ALWAYS_ON'||rm==='RESTORE_DEFAULT_ON',true);}
+      if(e.kind==='light'){this.log('C','light',"Light '"+e.name+"'");this.applyLight(e,String(p.o.restore_mode||'').toUpperCase()==='ALWAYS_ON',null,true);}
+      if(e.kind==='binary_sensor'){this.log('C','binary_sensor',"Binary Sensor '"+e.name+"'"+(p.pin?' Pin: '+gname(p.pin.g):''));if(p.platform==='gpio')this.binPolls.push(e);}
+      if(e.kind==='sensor')this.log('C','sensor',"Sensor '"+e.name+"' ("+e.p.platform+')');}
+    for(const g of plan.groups)this.log('C','dht','DHT Sensor: Pin: '+gname(g.pin.g)+'  Model: '+String(g.pin&&1&&'DHT11'));}
+  startTasks(){const plan=this.plan;const add=(every,fn,first)=>this.tasks.push({next:sim.t+first,every:Math.max(10,every),fn});
+    for(const g of plan.groups)if(g.iv)add(g.iv,()=>this.readDhtGroup(g),1200);
+    for(const e of this.ents.values()){const p=e.p;
+      if(e.kind==='sensor'&&p.platform!=='dht'){const f=()=>this.pollSensor(e);if(p.iv)add(p.iv,f,p.platform==='uptime'?1000:1500);}
+      if(e.kind==='binary_sensor'&&p.platform==='status')this.publish(e,this.wifi.ok);
+      if(e.kind==='binary_sensor'&&p.platform==='template'){add(500,()=>{const v=this.runL(Lk(p.o.lambda),{});if(v!==undefined)this.publish(e,!!v);},800);}
+      if(e.kind==='switch'&&p.platform==='template'&&Lk(p.o.lambda))add(500,()=>{const v=this.runL(Lk(p.o.lambda),{});if(v!==undefined&&!!v!==!!e._s)this.publish(e,!!v);},800);}
+    for(const i of plan.intervals)add(i.iv,()=>this.runActions(i.then,{}).catch(()=>{}),i.iv);
+    if(plan.status_led){let st=0;add(250,()=>{if(this.wifi.ok){if(st){this.pinWrite(plan.status_led.g,plan.status_led.inv?1:0);st=0;}}else{st=st?0:1;this.pinWrite(plan.status_led.g,(plan.status_led.inv?!st:!!st)?1:0);}},250);}}
+  tick(){if(!this.running)return;
+    for(const t of this.tasks)if(sim.t>=t.next){t.next=Math.max(t.next+t.every,sim.t+1);try{t.fn();}catch(e){this.log('E','app','Chyba úlohy: '+e.message);}}
+    for(const e of this.binPolls)this.pollBin(e);}
+  /* --- piny --- */
+  pinWrite(g,l){const r=rt(this.id);r.pins[g]=l?1:0;delete r.pwm[g];}
+  outWrite(e,v){const p=e.p;const r=rt(this.id);const g=p.pin.g;if(g==='A0')return;e.lvl=v;
+    if(p.pwm){let d=clamp(v,0,1);if(p.pin.inv)d=1-d;r.pwm[g]=d;r.pins[g]=d>0.5?1:0;}else{let l=v>0.5;if(p.pin.inv)l=!l;this.pinWrite(g,l?1:0);}}
+  /* --- publikace stavu --- */
+  publish(e,v){
+    if(e.kind==='sensor'){let x=Number(v);for(const F of e.filt){x=this.filter(e,F,x);if(x===undefined)return;}
+      e._s=x;e.has=true;this.log('D','sensor',"'"+e.name+"': Sending state "+(Number.isNaN(x)?'nan':x.toFixed(5))+' '+e.unit+' with '+e.acc+' decimals of accuracy');
+      this.mqttPub(this.topic('sensor',e,'state'),Number.isNaN(x)?'nan':x.toFixed(e.acc),false);
+      for(const k of triggersOf(e.p.o.on_value))this.runActions(k.then,{x}).catch(()=>{});
+      for(const k of triggersOf(e.p.o.on_value_range)){const a=k.c.above,b=k.c.below;const inR=(a===undefined||x>a)&&(b===undefined||x<b)&&!Number.isNaN(x);const kk=JSON.stringify(k.c.above)+'|'+JSON.stringify(k.c.below);if(inR&&!e.rangeState[kk])this.runActions(k.then,{x}).catch(()=>{});e.rangeState[kk]=inR;}
+      return;}
+    if(e.kind==='binary_sensor'||e.kind==='switch'){v=!!v;const first=!e.has;if(!first&&e._s===v)return;e._s=v;e.has=true;
+      this.log('D',e.kind,"'"+(e.name||e.id)+"': Sending state "+(v?'ON':'OFF'));this.mqttPub(this.topic(e.kind,e,'state'),v?'ON':'OFF',e.kind==='switch');
+      const now=sim.t;
+      if(e.kind==='binary_sensor'){if(v){e.pressAt=now;}
+        for(const k of triggersOf(e.p.o[v?'on_press':'on_release']))this.runActions(k.then,{x:v}).catch(()=>{});
+        for(const k of triggersOf(e.p.o.on_state))this.runActions(k.then,{x:v}).catch(()=>{});
+        if(!v&&e.pressAt)for(const k of triggersOf(e.p.o.on_click)){const d=now-e.pressAt;const mn=parseDuration(k.c.min_length||'50ms'),mx=parseDuration(k.c.max_length||'350ms');if(d>=mn&&d<=mx)this.runActions(k.then,{x:true}).catch(()=>{});}}
+      else{for(const k of triggersOf(e.p.o[v?'on_turn_on':'on_turn_off']))this.runActions(k.then,{x:v}).catch(()=>{});for(const k of triggersOf(e.p.o.on_state))this.runActions(k.then,{x:v}).catch(()=>{});}}}
+  filter(e,F,x){const f=F.f;if(typeof f!=='object'||!f)return x;
+    if('multiply' in f)return x*Number(f.multiply);if('offset' in f)return x+Number(f.offset);if('round' in f)return Number(x.toFixed(+f.round));
+    if('lambda' in f){const v=this.runL(Lk(f.lambda),{x});return v===undefined||v===null?undefined:Number(v);}
+    if('clamp' in f)return clamp(x,f.clamp.min??-Infinity,f.clamp.max??Infinity);
+    if('filter_out' in f)return x===Number(f.filter_out)?undefined:x;
+    if('throttle' in f){const iv=parseDuration(f.throttle);if(F.last!==undefined&&sim.t-F.last<iv)return undefined;F.last=sim.t;return x;}
+    if('sliding_window_moving_average' in f){const c=f.sliding_window_moving_average,ws=c.window_size||15,se=c.send_every||15;F.buf.push(x);if(F.buf.length>ws)F.buf.shift();F.n++;if(F.n%se!==0)return undefined;return F.buf.reduce((a,b)=>a+b,0)/F.buf.length;}
+    if('exponential_moving_average' in f){const c=f.exponential_moving_average,al=c.alpha??0.1,se=c.send_every||15;F.v=F.v===null?x:al*x+(1-al)*F.v;F.n++;if(F.n%se!==0)return undefined;return F.v;}
+    return x;}
+  pollSensor(e){const p=e.p;let v;
+    if(p.platform==='adc'){v=readAdc(this.id);if(v==null){v=0;}}
+    else if(p.platform==='uptime')v=Math.floor((sim.t-this.bootAt)/1000);
+    else if(p.platform==='wifi_signal')v=this.wifi.ok?Math.round((this.node.props.rssi??-55)+rnd(-2,2)):NaN;
+    else if(p.platform==='template'){v=this.runL(Lk(p.o.lambda),{});if(v===undefined||v===null)return;}
+    this.publish(e,v);}
+  readDhtGroup(g){const r=readDht(this.id,g.pin.g);
+    if(!r){this.log('W','dht','Invalid readings! Please check your wiring (pull-up resistor, pin number).');return;}
+    this.log('D','dht','Got Temperature='+r.t.toFixed(1)+'°C Humidity='+r.h.toFixed(1)+'%');
+    if(g.ents.temp)this.publish(this.ents.get(g.ents.temp.id),r.t);if(g.ents.hum)this.publish(this.ents.get(g.ents.hum.id),r.h);}
+  pollBin(e){const p=e.p;const raw=readPin(this.id,p.pin.g,p.pin.pullup);let v=!!raw;if(p.pin.inv)v=!v;
+    let dOn=0,dOff=0;for(const F of e.filt){const f=F.f;if(!f||typeof f!=='object')continue;if('invert' in f)v=!v;if('delayed_on' in f)dOn=parseDuration(f.delayed_on);if('delayed_off' in f)dOff=parseDuration(f.delayed_off);if('delayed_on_off' in f)dOn=dOff=parseDuration(f.delayed_on_off);}
+    if(!e.has){this.publish(e,v);e.pend=null;return;}
+    if(v===e._s){e.pend=null;return;}
+    if(!e.pend||e.pend.v!==v)e.pend={v,t:sim.t};
+    if(sim.t-e.pend.t>=(v?dOn:dOff)){e.pend=null;this.publish(e,v);}}
+  /* --- příkazy --- */
+  cmd(e,c,arg){
+    if(e.kind==='switch'){const on=c==='toggle'?!e._s:c==='turn_on';this.setSwitch(e,on);}
+    else if(e.kind==='light'){const st=c==='toggle'?!e.on:c==='turn_on';this.applyLight(e,st,null);}
+    else if(e.kind==='output'){if(c==='set_level')this.outWrite(e,Number(arg));else this.outWrite(e,c==='turn_on'?1:0);}}
+  setSwitch(e,on,init){const p=e.p;if(!init)this.log('D','switch',"'"+e.name+"': Turning "+(on?'ON':'OFF')+'...');
+    if(p.platform==='gpio'){let l=on;if(p.pin.inv)l=!l;this.pinWrite(p.pin.g,l?1:0);this.publish(e,on);}
+    else if(p.platform==='output'){const o=this.ents.get(p.o.output);if(o)this.outWrite(o,on?1:0);this.publish(e,on);}
+    else if(p.platform==='template'){const act=on?p.o.turn_on_action:p.o.turn_off_action;if(act)this.runActions(asList(act),{}).catch(()=>{});if(p.o.optimistic!==false&&(p.o.optimistic||!Lk(p.o.lambda)))this.publish(e,on);}
+    else if(p.platform==='restart'){if(on){this.log('I','switch','Restartuji zařízení...');setTimeout(()=>UI.rebootNode(this.id),50);}}}
+  applyLight(e,st,br,init){if(br!=null)e.bright=clamp(Number(br),0,1);if(st!=null)e.on=!!st;if(br!=null&&st==null)e.on=true;e.has=true;
+    const o=this.ents.get(e.p.o.output);if(o)this.outWrite(o,e.on?(e.p.platform==='monochromatic'?e.bright:1):0);
+    if(!init)this.log('D','light',"'"+e.name+"' Setting: state="+(e.on?'ON':'OFF')+(e.p.platform==='monochromatic'?' brightness='+Math.round(e.bright*100)+'%':''));
+    this.mqttPub(this.topic('light',e,'state'),JSON.stringify({state:e.on?'ON':'OFF',brightness:Math.round(e.bright*255)}),true);
+    for(const k of triggersOf(e.p.o[e.on?'on_turn_on':'on_turn_off']))this.runActions(k.then,{}).catch(()=>{});}
+  /* --- lambda & akce --- */
+  idRef(n){const e=this.byId[n];if(!e)throw new Error("id('"+n+"') neexistuje");return e;}
+  runL(code,scope){if(!code)return undefined;try{const f=lambdaFn(code);const lg=lv=>(t,fm,...a)=>this.log(lv,t,sprintf(fm,a));
+      return f(n=>this.idRef(n),scope&&scope.x,lg('D'),lg('I'),lg('W'),lg('E'),lg('V'),lg('C'),()=>Math.round(sim.t-this.bootAt),scope&&scope.root,NaN);}
+    catch(e){this.log('E','lambda','Chyba v lambda: '+e.message);return undefined;}}
+  evalCond(c){if(!c)return true;if(typeof c==='string'||c.__lambda!==undefined)return !!this.runL(Lk(c),{});
+    for(const k in c){const v=c[k];const id=typeof v==='string'?v:v&&v.id;
+      switch(k){case'lambda':return !!this.runL(Lk(v),{});
+        case'binary_sensor.is_on':case'switch.is_on':{const e=this.byId[id];return !!(e&&e._s);}
+        case'binary_sensor.is_off':case'switch.is_off':{const e=this.byId[id];return !!(e&&!e._s);}
+        case'light.is_on':{const e=this.byId[id];return !!(e&&e.on);}case'light.is_off':{const e=this.byId[id];return !!(e&&!e.on);}
+        case'wifi.connected':return this.wifi.ok;case'mqtt.connected':return this.mqtt.ok;
+        case'and':return asList(v).every(x=>this.evalCond(x));case'or':return asList(v).some(x=>this.evalCond(x));case'not':return !this.evalCond(v);
+        case'sensor.in_range':{const e=this.byId[v.id];if(!e)return false;return (v.above===undefined||e._s>v.above)&&(v.below===undefined||e._s<v.below);}
+        default:return false;}}
+    return true;}
+  async runActions(list,scope){const gen=this.gen;for(const a of asList(list)){if(this.gen!==gen||!this.running)return;if(!a||typeof a!=='object')continue;await this.runAction(a,scope,gen);}}
+  async runAction(a,scope,gen){
+    for(const k in a){const v=a[k];const id=typeof v==='string'?v:v&&v.id;
+      if(k==='delay'){await sim.sleep(parseDuration(typeof v==='object'&&v&&v.__lambda!==undefined?this.runL(v.__lambda,scope):v));}
+      else if(k==='lambda'){this.runL(Lk(v),scope);}
+      else if(k==='logger.log'){let msg,lv='D',tag='main';if(typeof v==='string')msg=v;else if(v){lv=({ERROR:'E',WARN:'W',INFO:'I',DEBUG:'D',VERBOSE:'V',CONFIG:'C'})[String(v.level||'DEBUG').toUpperCase()]||'D';tag=v.tag||'main';
+          const args=asList(v.args).map(x=>{const c=Lx(x)||String(x);return this.runL('return ('+c.replace(/;\s*$/,'')+');',scope);});msg=v.format?sprintf(v.format,args):(v.message||'');}
+        this.log(lv,tag,msg);}
+      else if(k.startsWith('http_request.')){await this.httpAct(k.slice(13).toUpperCase(),v,scope);}
+      else if(k==='switch.turn_on'||k==='switch.turn_off'||k==='switch.toggle'||k==='light.turn_on'||k==='light.turn_off'||k==='light.toggle'||k==='output.turn_on'||k==='output.turn_off'){
+        const e=this.byId[id];if(!e)continue;const c=k.split('.')[1];
+        if(k==='light.turn_on'&&v&&typeof v==='object'){let br=v.brightness;if(br&&br.__lambda!==undefined)br=this.runL(br.__lambda,scope);this.applyLight(e,true,br===undefined?null:Number(br));}else this.cmd(e,c);}
+      else if(k==='output.set_level'){const e=this.byId[v.id];if(e)this.outWrite(e,Number(v.level));}
+      else if(k==='if'){const ok=this.evalCond(v.condition);const br=ok?v.then:v.else;if(br)await this.runActions(br,scope);}
+      else if(k==='repeat'){for(let i=0;i<(+v.count||0);i++){if(this.gen!==gen)return;await this.runActions(v.then,Object.assign({},scope,{iteration:i}));}}
+      else if(k==='wait_until'){const cond=v.condition||v;const to=v.timeout?parseDuration(v.timeout):Infinity;const t0=sim.t;while(this.gen===gen&&!this.evalCond(cond)&&sim.t-t0<to)await sim.sleep(50);}
+      else if(k==='mqtt.publish'){const tp=Lx(v.topic)?this.runL(Lx(v.topic),scope):v.topic;let pl=v.payload;if(Lx(pl))pl=this.runL(Lx(pl),scope);await this.mqttPub(String(tp),pl==null?'':String(pl),!!v.retain);}
+      else if(k==='script.execute'){const s=this.plan.scripts[id];if(s)await this.runActions(s.then,scope);}
+      else if(k==='component.update'){const e=this.byId[id];if(e&&e.kind==='sensor')this.pollSensor(e);}}}
+  async httpAct(method,o,scope){const hc=this.cfg.http_request;const base=typeof hc==='object'&&hc||{};
+    let url=Lx(o.url)?this.runL(Lx(o.url),scope):o.url;const headers=Object.assign({},base.useragent?{'User-Agent':base.useragent}:{},o.request_headers||o.headers||{});
+    let body=o.body;if(Lx(body))body=this.runL(Lx(body),scope);
+    if(o.json!==undefined){let j=o.json;if(Lx(j)){const root={};this.runL(Lx(j),Object.assign({},scope,{root}));j=root;}else if(j&&typeof j==='object'){j=Object.assign({},j);for(const k in j)if(Lx(j[k])&&typeof j[k]==='object')j[k]=this.runL(Lx(j[k]),scope);}
+      body=JSON.stringify(j);if(!Object.keys(headers).some(h=>h.toLowerCase()==='content-type'))headers['Content-Type']='application/json';}
+    if(!this.wifi.ok){this.log('W','http_request','HTTP Request failed; URL: '+url+'; Error: no network');return;}
+    const to=parseDuration(base.timeout||'5s',5000);
+    if(/^https:/i.test(url)&&base.verify_ssl===false)this.log('W','http_request','Připojení bez ověření certifikátu (verify_ssl: false)');
+    const res=await netRequest(this.node,{method,url,headers,body,timeout:to});
+    if(!this.running)return;
+    if(!res.ok){this.log('W','http_request','HTTP Request failed; URL: '+url+'; Error: '+res.err);for(const k of triggersOf(o.on_error))this.runActions(k.then,scope).catch(()=>{});return;}
+    this.log(res.status>=400?'W':'D','http_request','HTTP Request completed; URL: '+url+'; Code: '+res.status+'; Duration: '+res.ms+'ms');
+    if(res.status<400)for(const k of triggersOf(o.on_response))this.runActions(k.then,Object.assign({},scope,{x:res.body})).catch(()=>{});}
+  /* --- Wi‑Fi --- */
+  async wifiLoop(gen){const alive=()=>this.gen===gen&&this.running;const w=this.cfg.wifi;if(!w)return;await sim.sleep(rnd(500,900));
+    while(alive()){
+      if(!this.wifi.ok){this.log('I','wifi',"WiFi Connecting to '"+w.ssid+"'...");await sim.sleep(rnd(1400,2600));if(!alive())return;
+        const node=this.node;const l=S.links.find(l=>l.a===node.id||l.b===node.id);const r=l&&N(l.a===node.id?l.b:l.a);
+        let err=null;if(!r||r.type!=='router'||r.props.power===false)err="WiFi Network '"+w.ssid+"' not found (žádný router v dosahu – propoj ESP s routerem)";
+        else if(r.props.ssid!==w.ssid)err="WiFi Network '"+w.ssid+"' not found (router vysílá '"+r.props.ssid+"')";
+        else if((r.props.pass||'')!==(w.password||''))err='WiFi authentication failed – špatné heslo';
+        if(err){this.log('W','wifi',err);this.log('W','wifi','WiFi Connection failed, retrying in 5 s...');await sim.sleep(5000);continue;}
+        let ip,gw=r.props.ip,mask=r.props.mask;
+        if(w.manual_ip){ip=String(w.manual_ip.static_ip);gw=String(w.manual_ip.gateway);mask=String(w.manual_ip.subnet);}else ip=this.lease(r);
+        if(!ip){this.log('E','wifi','DHCP: rozsah adres je vyčerpán');await sim.sleep(5000);continue;}
+        this.wifi={ok:true,ip,router:r.id,gw,mask};rt(r.id).leases[node.props.mac]=ip;
+        this.log('I','wifi','WiFi Connected!');this.log('C','wifi',"  SSID: '"+w.ssid+"'  IP Address: "+ip);this.log('C','wifi','  Signal strength: '+(this.node.props.rssi??-55)+' dB   Subnet: '+mask+'  Gateway: '+gw);
+        if(w.manual_ip)this.log('C','wifi','  Static IP: '+ip);
+        this.log('C','mdns','mDNS: '+this.name+'.local');
+        const c=this.cfg;if(c.web_server)this.log('C','web_server','Web Server: http://'+ip+':'+(c.web_server.port||80));if(c.api!==undefined)this.log('C','api','API Server: '+ip+':6053');if(c.ota!==undefined)this.log('C','ota','OTA: '+ip+':8266');
+        for(const e of this.ents.values())if(e.kind==='binary_sensor'&&e.p.platform==='status')this.publish(e,true);
+        const eb=c.esphome.on_boot;if(eb)triggersOf(eb).forEach(t=>{if(t.c.priority!==undefined&&t.c.priority<=0)this.runActions(t.then,{}).catch(()=>{});});
+      }else{await sim.sleep(1000);if(!alive())return;const r=N(this.wifi.router);
+        if(!r||r.props.power===false||!S.links.some(l=>(l.a===this.id&&l.b===r.id)||(l.b===this.id&&l.a===r.id))||r.props.ssid!==w.ssid||(r.props.pass||'')!==(w.password||'')){
+          this.log('W','wifi','WiFi Connection lost, reconnecting...');this.wifi={ok:false,ip:null,router:null};delete rt(r?r.id:'_').leases[this.node.props.mac];for(const e of this.ents.values())if(e.kind==='binary_sensor'&&e.p.platform==='status')this.publish(e,false);}}}}
+  lease(r){const R=rt(r.id);const mac=this.node.props.mac;if(R.leases[mac]&&R.leases[mac].startsWith(r.props.ip.split('.').slice(0,3).join('.')+'.'))return R.leases[mac];
+    const base=r.props.ip.split('.').slice(0,3).join('.');const used=new Set(Object.values(R.leases));S.nodes.forEach(n=>{if(n.props.ip)used.add(n.props.ip);});used.add(r.props.ip);
+    for(let i=+r.props.dhcpStart||100;i<255;i++){const ip=base+'.'+i;if(!used.has(ip))return ip;}return null;}
+  /* --- MQTT --- */
+  topic(kind,e,suf){const pf=this.mqtt.prefix||(this.cfg&&this.cfg.mqtt&&(this.cfg.mqtt.topic_prefix||this.name))||this.name;return pf+'/'+kind+'/'+(e.oid||e.id)+'/'+suf;}
+  async mqttPub(topic,payload,retain){if(!this.mqtt.ok)return;animate(this.id,this.mqtt.node,'#d98cf5');nlog(this.node.props.name,BR(this.mqtt.node)&&N(this.mqtt.node).props.name,'MQTT','PUBLISH '+topic+' '+String(payload).slice(0,30),'ok');
+    await sim.sleep(rnd(3,10));if(this.mqtt.ok)brokerPublish(this.mqtt.node,topic,payload,{retain,from:this.name});}
+  async mqttLoop(gen){const alive=()=>this.gen===gen&&this.running;const m=this.cfg.mqtt;const port=+m.port||1883;const prefix=m.topic_prefix===undefined?this.name:m.topic_prefix;
+    while(alive()){
+      if(this.mqtt.ok){await sim.sleep(1500);if(!alive())return;if(!this.wifi.ok||brokerFind(this.node,String(m.broker),port).err){this.log('W','mqtt','MQTT Disconnected.');this.mqttDrop(false);}continue;}
+      if(!this.wifi.ok){await sim.sleep(1000);continue;}
+      this.log('I','mqtt','Connecting to MQTT...');await sim.sleep(rnd(400,900));if(!alive())return;
+      const f=brokerFind(this.node,String(m.broker),port);
+      if(f.err){this.log('W','mqtt','MQTT Connection failed: '+(f.err==='refused'?'broker odmítl spojení (port '+port+' – běží MQTT broker?)':f.err==='wrong protocol'?'na portu neběží MQTT':'broker nedostupný ('+m.broker+')')+'; opakuji za 5 s');await sim.sleep(5000);continue;}
+      const client={id:this.name,subs:[],onMessage:(t,p)=>this.onMqtt(t,p)};brokerConnect(f.node.id,client);this.mqtt={ok:true,client,node:f.node.id,prefix};
+      this.log('I','mqtt','MQTT Connected!');brokerPublish(f.node.id,prefix+'/status','online',{retain:true,from:this.name});
+      for(const e of this.ents.values()){if(e.kind==='switch'||e.kind==='light')brokerSubscribe(f.node.id,client,this.topic(e.kind,e,'command'));}
+      asList(m.on_message).forEach(t=>{if(t&&t.topic)brokerSubscribe(f.node.id,client,String(t.topic));});
+      for(const e of this.ents.values()){if(e.name&&e.has){if(e.kind==='sensor'||e.kind==='binary_sensor'||e.kind==='switch')brokerPublish(f.node.id,this.topic(e.kind,e,'state'),e.kind==='sensor'?e.fmt():(e._s?'ON':'OFF'),{retain:e.kind==='switch',from:this.name});}}}}
+  mqttDrop(will){if(this.mqtt.client)brokerDisconnect(this.mqtt.node,this.mqtt.client.id,will?{topic:this.mqtt.prefix+'/status',payload:'offline'}:null);this.mqtt.ok=false;this.mqtt.client=null;}
+  onMqtt(topic,payload){if(!this.running)return;
+    for(const e of this.ents.values()){if((e.kind==='switch'||e.kind==='light')&&topic===this.topic(e.kind,e,'command')){
+        if(e.kind==='switch'){const p=payload.toUpperCase();if(p==='ON')this.cmd(e,'turn_on');else if(p==='OFF')this.cmd(e,'turn_off');else if(p==='TOGGLE')this.cmd(e,'toggle');}
+        else{let st=null,br=null;try{const j=JSON.parse(payload);if(j.state)st=String(j.state).toUpperCase()==='ON';if(j.brightness!=null)br=j.brightness/255;}catch(x){const p=payload.toUpperCase();if(p==='ON')st=true;else if(p==='OFF')st=false;}this.applyLight(e,st,br);}}}
+    asList(this.cfg.mqtt.on_message).forEach(t=>{if(t&&t.topic&&topicMatch(String(t.topic),topic)&&(t.payload===undefined||String(t.payload)===payload))this.runActions(asList(t.then),{x:payload}).catch(()=>{});});
+    this.log('D','mqtt',"Message received on '"+topic+"': "+payload);}
+  /* --- web server --- */
+  entList(){return[...this.ents.values()].filter(e=>e.name&&e.kind!=='output'&&!(e.kind==='switch'&&e.p.platform==='restart'&&false));}
+  webHandler(r){const ws=this.cfg.web_server;
+    if(ws&&ws.auth&&ws.auth.username){const b=r.headers.authorization||'';let ok=false;try{ok=b.startsWith('Basic ')&&atob(b.slice(6))===ws.auth.username+':'+ws.auth.password;}catch(e){}if(!ok)return{status:401,headers:{'www-authenticate':'Basic realm="'+this.name+'"'},body:'Unauthorized'};}
+    this.log('D','web_server',r.method+' '+r.path+' od '+r.srcIp);
+    if(r.path==='/'||r.path==='/index.html'){const list=this.entList().map(e=>({kind:e.kind,id:e.kind+'-'+e.oid,oid:e.oid,name:e.name,state:e.fmt(),unit:e.unit,value:e.kind==='sensor'?e._s:e.kind==='light'?e.on:e._s,brightness:e.bright}));
+      const fn=this.cfg.esphome.friendly_name||this.name;
+      return{status:200,headers:{'content-type':'text/html','x-esp-ui':JSON.stringify({title:fn,items:list})},body:'<!DOCTYPE html><html><head><title>'+esc(fn)+'</title></head><body><h1>'+esc(fn)+'</h1>'+list.map(x=>'<p>'+esc(x.name)+': '+esc(x.state)+' '+esc(x.unit)+'</p>').join('')+'<footer>ESPHome Web Server '+ESPHOME_VER+'</footer></body></html>'};}
+    const m=/^\/(sensor|binary_sensor|switch|light)\/([^\/]+)(?:\/(turn_on|turn_off|toggle))?\/?$/.exec(r.path);if(!m)return{status:404,body:'Not Found'};
+    const key=decodeURIComponent(m[2]);const e=this.entList().find(x=>x.kind===m[1]&&(x.oid===key||x.id===key||m[1]+'-'+x.oid===key));if(!e)return{status:404,body:'Not Found'};
+    if(m[3]){if(r.method!=='POST')return{status:405,body:'Method Not Allowed'};if(e.kind==='sensor'||e.kind==='binary_sensor')return{status:404,body:'Not Found'};
+      if(e.kind==='light'&&m[3]!=='turn_off'&&r.query.brightness!==undefined)this.applyLight(e,m[3]==='toggle'?!e.on:true,clamp(+r.query.brightness,0,255)/255);else this.cmd(e,m[3]);return{status:200,body:'OK'};}
+    const idn=e.kind+'-'+e.oid;
+    if(e.kind==='sensor')return jres(200,{name_id:idn,id:idn,value:e._s,state:e.fmt()+(e.unit?' '+e.unit:'')});
+    if(e.kind==='light')return jres(200,{name_id:idn,id:idn,state:e.on?'ON':'OFF',brightness:Math.round(e.bright*255),color_mode:'brightness'});
+    return jres(200,{name_id:idn,id:idn,value:!!e._s,state:e._s?'ON':'OFF'});}
+}
+/* ================= UI: ikony, výchozí scéna, plátno ================= */
+const ICONS={
+ router:'<rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 17h.01M11 17h.01M8 14V9M16 14V9M12 14V5"/>',
+ esp:'<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h3"/>',
+ pc:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+ rpi:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="8" cy="12" r="1.6"/><path d="M13 9h5M13 12h5M13 15h5"/>',
+ dht11:'<path d="M10 4a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M12 9v6"/>',
+ pir:'<path d="M3 16a9 9 0 0 1 18 0z"/><circle cx="12" cy="12" r="2"/><path d="M8 20h8"/>',
+ button:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+ door:'<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3 21h18"/><path d="M15 12h.01"/>',
+ ldr:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+ led:'<circle cx="12" cy="10" r="5"/><path d="M9 21h6M12 15v6"/>',
+ relay:'<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 12h3l3-3M13 12h4"/>',
+ buzzer:'<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
+ lamp:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+ heater:'<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9c1.2 1-1.200 2 0 3s-1.200 2 0 3M12 9c1.200 1-1.200 2 0 3s-1.200 2 0 3M16 9c1.200 1-1.200 2 0 3s-1.200 2 0 3"/>',
+ fan:'<circle cx="12" cy="12" r="1.5"/><path d="M12 10.5C11 6 12 3 14 3.500s1 4.500-.8 7M13.500 12.800c4.200 1.800 6.200 4.200 4.800 6s-5.200-.4-6.800-2.800M10.700 13.600c-3.600 2.800-6.800 3.200-7.600 1S6.600 11.400 9.400 11.700"/>',
+ kettle:'<path d="M6 9h10l-1 11H7z"/><path d="M16 11h2a2 2 0 0 1 0 4h-2M9 9V6h4v3"/>'};
+const ico=t=>'<svg viewBox="0 0 24 24">'+(ICONS[t]||ICONS.esp)+'</svg>';
+const ESP_SVG='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 272 272"><defs><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e4e7ec"/><stop offset=".5" stop-color="#b9bec8"/><stop offset="1" stop-color="#dfe2e8"/></linearGradient></defs><rect x="62" y="14" width="148" height="244" rx="7" fill="#1b1e25" stroke="#303644" stroke-width="2"/><path d="M84 88V38h16v40h16V38h16v40h16V38h16v40h16V38h14" stroke="#d3a84a" stroke-width="5" fill="none" stroke-linejoin="round"/><rect x="76" y="98" width="120" height="110" rx="4" fill="url(#m)" stroke="#8c93a1"/><text x="136" y="148" font-family="Arial,sans-serif" font-weight="700" font-size="19" fill="#2a2f3a" text-anchor="middle">ESP-12F</text><text x="136" y="168" font-family="Arial,sans-serif" font-size="10" fill="#4a5060" text-anchor="middle">AI-THINKER</text><rect x="100" y="180" width="72" height="14" rx="2" fill="none" stroke="#6b7282" stroke-width="1"/><g fill="#d3a84a"><rect x="55" y="108" width="11" height="8"/><rect x="55" y="125" width="11" height="8"/><rect x="55" y="142" width="11" height="8"/><rect x="55" y="159" width="11" height="8"/><rect x="55" y="176" width="11" height="8"/><rect x="55" y="193" width="11" height="8"/><rect x="55" y="210" width="11" height="8"/><rect x="55" y="227" width="11" height="8"/><rect x="206" y="108" width="11" height="8"/><rect x="206" y="125" width="11" height="8"/><rect x="206" y="142" width="11" height="8"/><rect x="206" y="159" width="11" height="8"/><rect x="206" y="176" width="11" height="8"/><rect x="206" y="193" width="11" height="8"/><rect x="206" y="210" width="11" height="8"/><rect x="206" y="227" width="11" height="8"/><rect x="88" y="251" width="8" height="11"/><rect x="108" y="251" width="8" height="11"/><rect x="128" y="251" width="8" height="11"/><rect x="148" y="251" width="8" height="11"/><rect x="168" y="251" width="8" height="11"/><rect x="188" y="251" width="8" height="11"/></g></svg>');
+let ESP_IMG=ESP_SVG;try{const i=localStorage.getItem('espLab.img');if(i)ESP_IMG=i;}catch(e){}
+function setEspImg(u){ESP_IMG=u||ESP_SVG;$$('img.espimg').forEach(i=>i.src=ESP_IMG);try{u?localStorage.setItem('espLab.img',u):localStorage.removeItem('espLab.img');}catch(e){}}
+const YAML_USER=`esphome:
+  name: esphome-web-0bf6a0
+  friendly_name: ESPHome Web 0bf6a0
+  min_version: 2026.4.0
+  name_add_mac_suffix: false
+
+esp8266:
+  board: nodemcuv2
+
+web_server:
+  port: 80
+
+logger:
+api:
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+# Povolení HTTP požadavků s opravenou syntaxí
+http_request:
+  useragent: esphome/device
+  timeout: 5s
+  verify_ssl: false
+
+binary_sensor:
+  - platform: gpio
+    pin: GPIO5
+    name: "Tlačítko"
+    device_class: presence
+    on_press:
+      then:
+        - http_request.post:
+            url: "http://10.0.1.32:80/message?token=gtfya.BJW5CVNe1X1qk_oycrvzsQo6GNDZP_WlbtAYtkfC8_I"
+            request_headers:
+              Content-Type: "application/json"
+            json:
+              title: "Někdo zvoní! 🔔"
+              message: "Člověk u tlačítka čeká na tvou odpověď LEDkou."
+
+output:
+  - platform: esp8266_pwm
+    pin: GPIO14
+    id: led_output
+
+light:
+  - platform: monochromatic
+    output: led_output
+    name: "LED Světlo"
+`;
+const YAML_KITCHEN=`esphome:
+  name: kuchyn-klima
+  friendly_name: Kuchyň – klima
+
+esp8266:
+  board: nodemcuv2
+
+logger:
+  level: DEBUG
+api:
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  manual_ip:
+    static_ip: 10.0.1.50
+    gateway: 10.0.1.1
+    subnet: 255.255.255.0
+
+mqtt:
+  broker: 10.0.1.10
+  topic_prefix: dum/kuchyn
+
+http_request:
+  timeout: 5s
+  verify_ssl: false
+
+web_server:
+  port: 80
+
+sensor:
+  - platform: dht
+    pin: D2
+    model: DHT11
+    temperature:
+      name: "Teplota"
+      id: teplota
+    humidity:
+      name: "Vlhkost"
+    update_interval: 10s
+
+binary_sensor:
+  - platform: gpio
+    pin: D6
+    name: "Pohyb"
+    device_class: motion
+    filters:
+      - delayed_off: 5s
+    on_press:
+      then:
+        - http_request.post:
+            url: "http://10.0.1.32:80/message?token=simulace"
+            request_headers:
+              Content-Type: "application/json"
+            json:
+              title: "Pohyb v kuchyni"
+              message: "PIR zaznamenal pohyb."
+
+switch:
+  - platform: gpio
+    pin: D7
+    id: topeni
+    name: "Topení"
+
+# jednoduchý termostat: pod 21 °C topí
+interval:
+  - interval: 15s
+    then:
+      - if:
+          condition:
+            lambda: 'return id(teplota).state < 21;'
+          then:
+            - switch.turn_on: topeni
+          else:
+            - switch.turn_off: topeni
+`;
+const yamlBlank=mac=>`esphome:
+  name: esphome-web-${mac.replace(/:/g,'').slice(-6).toLowerCase()}
+
+esp8266:
+  board: nodemcuv2
+
+logger:
+api:
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+web_server:
+  port: 80
+
+# Přidej senzory, spínače a světla – viz Nápověda nahoře.
+# sensor:
+#   - platform: dht
+#     pin: D2
+#     model: DHT11
+#     temperature:
+#       name: "Teplota"
+`;
+function newNode(type,x,y,id){const T=TYPES[type];const n={id:id||uid(type+'_'),type,x,y,props:{}};const p=n.props;
+  const cnt=(S?S.nodes.filter(o=>o.type===type).length:0)+1;
+  switch(type){
+    case'router':Object.assign(p,{name:'Router',ssid:'SmartHome',pass:'heslo12345',ip:'10.0.1.1',mask:'255.255.255.0',dhcpStart:100,internet:true,power:true});break;
+    case'esp':{const mac=randMac();Object.assign(p,{name:'ESP-12F #'+cnt,mac,room:'Obývák',rssi:-55,power:true,yaml:yamlBlank(mac)});break;}
+    case'pc':Object.assign(p,{name:'Počítač',hostname:'pc-desktop',ip:'10.0.1.32',power:true,services:{gotify:{on:true,port:80,token:''},mqtt:{on:false,port:1883},echo:{on:false,port:8000}}});break;
+    case'rpi':Object.assign(p,{name:'Raspberry Pi',hostname:'raspberrypi',ip:'10.0.1.10',power:true,services:{gotify:{on:false,port:8080,token:''},mqtt:{on:true,port:1883},echo:{on:false,port:8000}}});break;
+    default:Object.assign(p,{name:T.label+(cnt>1?' #'+cnt:''),parent:null,pin:null});
+      if(type==='button'||type==='door')p.wiring='vcc';if(type==='pir')p.auto=true;if(type==='led')p.color='#ff4d4d';if(type==='relay')p.active='high';if(T.watts)p.watts=T.watts;}
+  return n;}
+function defaultScene(){
+  const S0={v:1,nodes:[],links:[],secrets:{wifi_ssid:'SmartHome',wifi_password:'heslo12345'},view:{x:30,y:30,k:.8},
+    env:{outside:6,autoPeople:true,rooms:{'Obývák':{temp:21,hum:45,humBase:45,lux:150},'Kuchyň':{temp:18.5,hum:52,humBase:50,lux:220},'Ložnice':{temp:20,hum:48,humBase:48,lux:20},'Dílna':{temp:16,hum:55,humBase:55,lux:300}}}};
+  const add=(type,id,x,y,props)=>{const n=newNode(type,x,y,id);Object.assign(n.props,props||{});S0.nodes.push(n);return n;};
+  add('router','router1',60,330,{name:'Domácí router'});
+  add('pc','pc1',60,60,{name:'Počítač',hostname:'pc-gotify'});
+  add('rpi','rpi1',60,560,{name:'Raspberry Pi',hostname:'raspberrypi'});
+  add('esp','esp1',380,40,{name:'Zvonek',room:'Obývák',yaml:YAML_USER});
+  add('esp','esp2',380,350,{name:'Kuchyň – klima',room:'Kuchyň',yaml:YAML_KITCHEN});
+  add('button','btn1',760,34,{name:'Tlačítko zvonku',parent:'esp1',pin:'D1'});
+  add('led','led1',760,150,{name:'LED u dveří',parent:'esp1',pin:'D5'});
+  add('dht11','dht1',760,330,{name:'DHT11',parent:'esp2',pin:'D2'});
+  add('pir','pir1',760,430,{name:'PIR pohyb',parent:'esp2',pin:'D6'});
+  add('relay','relay1',760,530,{name:'Relé topení',parent:'esp2',pin:'D7'});
+  add('heater','heater1',1010,530,{name:'Přímotop 1,8 kW',parent:'relay1'});
+  ['pc1','rpi1','esp1','esp2'].forEach((d,i)=>S0.links.push({id:'l'+i,a:'router1',b:d}));
+  return S0;}
+let saveT=null;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{S.view=view;localStorage.setItem('espLab.v1',JSON.stringify(S));}catch(e){}},400);}
+function normalize(s){for(const r of ROOMS){const R=s.env.rooms[r]=s.env.rooms[r]||{temp:20,hum:45,humBase:45,lux:100};R.luxTotal=R.lux;R.heat=0;R.humAdd=0;R.luxAdd=0;}return s;}
+function toast(title,msg,type){const t=h('div',{class:'toast '+(type||'')},h('b',{},title),msg&&h('span',{},msg));$('#toasts').append(t);setTimeout(()=>t.remove(),type==='err'?7000:4500);while($('#toasts').children.length>4)$('#toasts').firstChild.remove();}
+/* ---------- plátno ---------- */
+const world=$('#world'),nodesEl=$('#nodes'),wiresEl=$('#wires'),vp=$('#vp'),stage=$('#stage');
+let view={x:30,y:30,k:.8};
+function applyView(){world.style.transform='translate('+view.x+'px,'+view.y+'px) scale('+view.k+')';vp.style.backgroundPosition=view.x+'px '+view.y+'px';vp.style.backgroundSize=(22*view.k)+'px '+(22*view.k)+'px';}
+const NE={};let sel=null;
+const PORTY=25;
+const portsOf=n=>n.type==='router'?{in:false,out:true}:n.type==='esp'||n.type==='relay'?{in:true,out:true}:{in:true,out:false};
+const portPos=(n,side)=>({x:n.x+(side==='out'?TYPES[n.type].w:0),y:n.y+PORTY});
+const screenToWorld=(cx,cy)=>{const r=vp.getBoundingClientRect();return{x:(cx-r.left-view.x)/view.k,y:(cy-r.top-view.y)/view.k};};
+const bez=(a,b)=>{const dx=Math.max(50,Math.abs(b.x-a.x)*.5);return{p0:a,c1:{x:a.x+dx,y:a.y},c2:{x:b.x-dx,y:b.y},p3:b};};
+const bezAt=(g,t)=>{const u=1-t;return{x:u*u*u*g.p0.x+3*u*u*t*g.c1.x+3*u*t*t*g.c2.x+t*t*t*g.p3.x,y:u*u*u*g.p0.y+3*u*u*t*g.c1.y+3*u*t*t*g.c2.y+t*t*t*g.p3.y};};
+function wireStr(a,b,cls,wid,label){const g=bez(a,b);const d='M'+a.x+' '+a.y+' C'+g.c1.x+' '+g.c1.y+' '+g.c2.x+' '+g.c2.y+' '+b.x+' '+b.y;
+  let s='<path class="w '+cls+'" d="'+d+'"/><path class="hit" data-wire="'+wid+'" d="'+d+'"/>';if(label){const m=bezAt(g,.5);s+='<text x="'+m.x+'" y="'+(m.y-6)+'">'+esc(label)+'</text>';}return s;}
+function drawWires(){let s='';
+  for(const l of S.links){const a=N(l.a),b=N(l.b);if(!a||!b)continue;const r=a.type==='router'?a:b,d=r===a?b:a;const wid='link:'+l.id;
+    s+=wireStr(portPos(r,'out'),portPos(d,'in'),(d.type==='esp'?'wifi':'eth')+(sel&&sel.id===wid?' sel':''),wid,'');}
+  for(const n of S.nodes){if(!isPeriph(n)||!n.props.parent)continue;const p=N(n.props.parent);if(!p)continue;const wid='pin:'+n.id;
+    s+=wireStr(portPos(p,'out'),portPos(n,'in'),'pin'+(sel&&sel.id===wid?' sel':''),wid,p.type==='esp'?(n.props.pin||''):'');}
+  wiresEl.innerHTML=s+'<g id="pk"></g>';}
+function drawPackets(now){const g=$('#pk');if(!g)return;let s='';
+  for(let i=packets.length-1;i>=0;i--){const k=packets[i];const u=(now-k.t0)/k.dur;if(u>=1){packets.splice(i,1);continue;}
+    const A=N(k.path[0]),B=N(k.path[2]);if(!A||!B)continue;const R=linkedRouter(A.type==='router'?B:A)||(A.type==='router'?A:null)||(B.type==='router'?B:null);if(!R)continue;
+    const seg=(dev,uu,toward)=>{if(dev.type==='router')return portPos(R,'out');const gg=bez(portPos(R,'out'),portPos(dev,'in'));return bezAt(gg,toward==='router'?1-uu:uu);};
+    let pt;if(A.type==='router'&&B.type==='router')continue;
+    if(u<.5)pt=seg(A,u*2,'router');else pt=seg(B,(u-.5)*2,'dev');
+    s+='<circle cx="'+pt.x+'" cy="'+pt.y+'" r="5" fill="'+k.color+'" opacity=".95"/><circle cx="'+pt.x+'" cy="'+pt.y+'" r="10" fill="'+k.color+'" opacity=".22"/>';}
+  g.innerHTML=s;}
+/* ---------- tvorba karet uzlů ---------- */
+const BUILD={};
+const kv=(k,v)=>h('div',{class:'kv'},h('span',{},k),v);
+function mkNode(n){const T=TYPES[n.type];const el=h('div',{class:'node','data-id':n.id,style:'left:'+n.x+'px;top:'+n.y+'px;width:'+T.w+'px'});const pt=portsOf(n);
+  const dot=h('span',{class:'dot'}),title=h('b'),subt=h('span');
+  el.append(h('div',{class:'port in'+(pt.in?'':' hidden'),'data-side':'in'}),h('div',{class:'port out'+(pt.out?'':' hidden'),'data-side':'out'}),
+    h('div',{class:'nh'},h('div',{class:'ic',html:ico(n.type)}),h('div',{class:'t'},title,subt),dot));
+  const body=h('div',{class:'nb'});el.append(body);const r={el,title,subt,dot,upd:()=>{}};(BUILD[n.type]||BUILD.periph)(n,body,r);NE[n.id]=r;nodesEl.append(el);return r;}
+const press=(n,b)=>{const R=rt(n.id);b.addEventListener('pointerdown',e=>{R.pressed=true;b.classList.add('act');});const up=()=>{if(!R.pressed)return;b.classList.remove('act');setTimeout(()=>{R.pressed=false;},140);};b.addEventListener('pointerup',up);b.addEventListener('pointerleave',up);b.addEventListener('pointercancel',up);};
+BUILD.router=(n,b,r)=>{const cl=h('b'),ip=h('b'),sid=h('b');b.append(kv('SSID',sid),kv('Brána',ip),kv('Klienti',cl));
+  r.upd=()=>{const P=n.props;r.title.textContent=P.name;r.subt.textContent=P.ip;sid.textContent=P.ssid;ip.textContent=P.ip+' / '+P.mask.split('.').filter(x=>x==='255').length*8;cl.textContent=S.links.filter(l=>l.a===n.id||l.b===n.id).length+(P.internet===false?' · bez internetu':' · internet OK');r.dot.className='dot '+(P.power===false?'err':'ok');r.el.classList.toggle('off',P.power===false);};};
+BUILD.netdev=(n,b,r)=>{const ipk=h('b'),svc=h('div',{style:'display:flex;gap:5px;flex-wrap:wrap'});b.append(kv('IP',ipk),svc);
+  r.upd=()=>{const P=n.props;r.title.textContent=P.name;r.subt.textContent=P.hostname;ipk.textContent=P.ip;const R=rt(n.id);
+    const items=[];const s=P.services;if(s.gotify.on)items.push(h('span',{class:'badge on'},'Gotify :'+s.gotify.port));if(s.mqtt.on)items.push(h('span',{class:'badge on'},'MQTT :'+s.mqtt.port));if(s.echo.on)items.push(h('span',{class:'badge on'},'HTTP :'+s.echo.port));if(R.unread)items.push(h('span',{class:'badge warn'},'🔔 '+R.unread));
+    const key=items.map(x=>x.textContent).join('|');if(svc.dataset.k!==key){svc.dataset.k=key;svc.replaceChildren(...items);}
+    const up=devUp(n);r.dot.className='dot '+(up?'ok':(P.power===false?'err':'warn'));r.el.classList.toggle('off',P.power===false);};};
+BUILD.pc=BUILD.rpi=BUILD.netdev;
+BUILD.esp=(n,b,r)=>{const img=h('img',{class:'espimg',src:"esp12f.png",alt:'ESP-12F',draggable:'false'}),st=h('span',{class:'badge'}),ipk=h('b'),rm=h('b'),sig=h('b');
+  const grid=h('div',{class:'pgrid'}),cells={};PINS.forEach(p=>{const i=h('i');const c=h('div',{class:'pc'},p.d,i);c._i=i;cells[p.g]=c;grid.append(c);});
+  const obl=h('i',{class:'obl'}),ll=h('span');
+  b.append(h('div',{class:'espb'},img,h('div',{class:'l'},st,kv('IP',ipk),kv('Místnost',rm),kv('Signál',sig))),grid,h('div',{class:'lastlog'},obl,ll));
+  r.upd=()=>{const P=n.props,f=FW[n.id];r.title.textContent=P.name;r.subt.textContent=(f&&f.cfg&&f.cfg.esphome&&f.cfg.esphome.name)||'—';rm.textContent=P.room;
+    let s='Vypnuto',cls='err';if(P.power!==false){if(f&&f.running){if(f.wifi.ok){s='Online';cls='on';}else{s='Hledám Wi‑Fi…';cls='warn';}}else{s=(f&&f.probs&&f.probs.some(p=>p.level==='error'))?'Chyba konfigurace':'Nespuštěno';cls='err';}}
+    st.textContent=s;st.className='badge '+cls;r.dot.className='dot '+(cls==='on'?'ok':cls==='warn'?'warn':'err');ipk.textContent=f&&f.wifi.ok?f.wifi.ip:'—';sig.textContent=f&&f.wifi.ok?(P.rssi??-55)+' dBm':'—';r.el.classList.toggle('off',P.power===false);
+    const R=rt(n.id);for(const p of PINS){const c=cells[p.g];const used=S.nodes.some(x=>x.props.parent===n.id&&x.props.pin===p.d);c.classList.toggle('used',used);
+      let hi=false,pw=null;if(p.g!=='A0'){hi=!!R.pins[p.g];pw=R.pwm[p.g];}c.classList.toggle('hi',hi||(pw!=null&&pw>0.05));c._i.style.width=pw!=null?Math.round(pw*100)+'%':'0';}
+    obl.classList.toggle('lit',R.pins[2]===0&&f&&f.running);const last=f&&f.logs[f.logs.length-1];ll.textContent=last?'['+last.lv+'] '+last.msg:(P.power===false?'bez napájení':'žádný výstup');};};
+const ctlWrap=(n,b,r,make)=>{make();};
+BUILD.periph=(n,b,r)=>{const R=rt(n.id),P=n.props;const st=h('b'),pinl=h('b');const T=TYPES[n.type];
+  const where=kv('Připojeno',pinl);let ctl=null,vis=null,extra=null;
+  if(n.type==='pir'){ctl=h('button',{class:'big'},'Pohyb před čidlem');ctl.addEventListener('click',()=>{R.motion=true;R.motionUntil=sim.t+6000;});}
+  if(n.type==='button'){ctl=h('button',{class:'big'},'Stisknout (podrž)');press(n,ctl);}
+  if(n.type==='door'){ctl=h('button',{class:'big'},'Otevřít / zavřít');ctl.addEventListener('click',()=>{R.open=!R.open;});}
+  if(n.type==='led'){vis=h('div',{class:'glow'});}
+  if(n.type==='buzzer'){vis=h('div',{class:'ic',style:'width:34px;height:34px;border-radius:50%;background:var(--panel3);color:var(--muted);display:grid;place-items:center',html:ico('buzzer')});}
+  if(n.type==='relay'){vis=h('div',{class:'badge'},'cívka');}
+  if(isApp(n)){vis=h('div',{class:'ic ap',style:'width:34px;height:34px;border-radius:50%;background:var(--panel3);color:var(--muted);display:grid;place-items:center',html:ico(n.type)});if(n.type==='fan')vis.firstChild.classList.add('fan');}
+  const kvx=kv('Stav',st);b.append(h('div',{class:'ctl'},vis,h('div',{style:'flex:1;min-width:0;display:flex;flex-direction:column;gap:3px'},kvx,where)),ctl);
+  if(ctl)ctl.classList.add('noDrag');
+  r.upd=()=>{r.title.textContent=P.name;const par=P.parent&&N(P.parent);const att=!!par;r.dot.className='dot '+(att?'ok':'warn');
+    pinl.textContent=att?(par.type==='relay'?par.props.name:(P.pin?P.pin+' · '+(P.pin==='A0'?'ADC':'GPIO'+D2G[P.pin]):'—')):'nepřipojeno';r.subt.textContent=att?(par.props.name):'nepřipojeno';
+    const e=rootEsp(n);const room=e?e.props.room:null;const E=e?envOf(e.id):null;
+    switch(n.type){
+      case'dht11':st.textContent=E?Math.round(E.temp)+' °C · '+Math.round(E.hum)+' %':'—';break;
+      case'pir':st.textContent=R.motion?'POHYB':'klid';ctl.classList.toggle('act',!!R.motion);break;
+      case'button':st.textContent=R.pressed?'stisknuto':'uvolněno';break;
+      case'door':st.textContent=R.open?'otevřeno':'zavřeno';ctl.classList.toggle('act',!!R.open);break;
+      case'ldr':st.textContent=E?Math.round(E.luxTotal)+' lx':'—';break;
+      case'led':{const v=outLevel(n);st.textContent=v<=0.02?'vypnuta':Math.round(v*100)+' %';vis.style.background=v>.02?P.color:'#2a2d38';vis.style.borderColor=v>.02?P.color:'#444a5c';vis.style.boxShadow=v>.02?'0 0 '+Math.round(8+16*v)+'px '+P.color:'none';vis.style.opacity=v>.02?String(.45+.55*v):'1';break;}
+      case'relay':{const on=relayOn(n);st.textContent=on?'sepnuto':'rozepnuto';vis.className='badge '+(on?'on':'');break;}
+      case'buzzer':{const on=outLevel(n)>.5;st.textContent=on?'pípá':'ticho';vis.style.color=on?'var(--g)':'var(--muted)';vis.classList.toggle('pulse',on);break;}
+      default:if(isApp(n)){const on=appOn(n);st.textContent=on?'zapnuto · '+(P.watts)+' W':'vypnuto';const c={lamp:'#ffd166',heater:'#ff7a45',fan:'#58c4f5',kettle:'#d98cf5'}[n.type];vis.style.color=on?c:'var(--muted)';vis.style.background=on?'color-mix(in srgb,'+c+' 18%,#20222a)':'var(--panel3)';vis.style.boxShadow=on?'0 0 16px '+c+'66':'none';const f=vis.firstChild;if(n.type==='fan')f.classList.toggle('on',on);}}
+    r.el.classList.toggle('off',!att);};};
+/* ---------- přidávání / mazání / propojení ---------- */
+function freePin(esp,type){const used=new Set(S.nodes.filter(x=>x.props.parent===esp.id).map(x=>x.props.pin));
+  const pool=type==='ldr'?['A0']:[...(TYPES[type].prefer||[]),'D1','D2','D5','D6','D7','D0','D3','D8'].filter(p=>p!=='A0');for(const p of pool)if(!used.has(p))return p;return null;}
+function attach(child,parent){if(parent.type==='relay'){child.props.parent=parent.id;child.props.pin=null;return true;}
+  if(parent.type!=='esp')return false;const t=child.type;let pin=child.props.pin&&child.props.parent===parent.id?child.props.pin:null;
+  const taken=p=>S.nodes.some(x=>x!==child&&x.props.parent===parent.id&&x.props.pin===p);
+  if(t==='ldr'){pin='A0';if(taken(pin)){toast('Pin A0 je obsazený','ESP8266 má jediný analogový vstup.','warn');return false;}}
+  else if(!pin||taken(pin)){pin=freePin(parent,t);if(!pin){toast('Žádný volný pin','Všechny GPIO jsou obsazené.','warn');return false;}}
+  child.props.parent=parent.id;child.props.pin=pin;return true;}
+function connect(aId,bId){const A=N(aId),B=N(bId);if(!A||!B||A===B)return;
+  const rt1=[A,B].find(x=>x.type==='router'),dev=[A,B].find(x=>['esp','pc','rpi'].includes(x.type));
+  if(rt1&&dev&&A!==B){S.links=S.links.filter(l=>l.a!==dev.id&&l.b!==dev.id);S.links.push({id:uid('l'),a:rt1.id,b:dev.id});toast('Propojeno',dev.props.name+' ↔ '+rt1.props.name+(dev.type==='esp'?' (Wi‑Fi)':' (Ethernet)'));}
+  else{const par=[A,B].find(x=>x.type==='esp'||x.type==='relay'),ch=[A,B].find(x=>isPeriph(x)&&x!==par);
+    if(par&&ch&&!(ch.type==='relay'&&par.type==='relay')&&!(par.type==='relay'&&!isApp(ch))){if(attach(ch,par))toast('Připojeno',ch.props.name+' → '+par.props.name+(ch.props.pin?' ('+ch.props.pin+')':''));else return;}
+    else{toast('Takhle to nejde','Router ↔ ESP/PC/RPi, ESP ↔ senzor/výstup/spotřebič, relé ↔ spotřebič.','warn');return;}}
+  drawWires();save();if(sel&&sel.kind==='node')buildInspector(true);}
+function addNode(type,x,y){if(x==null){const r=vp.getBoundingClientRect();const c=screenToWorld(r.left+r.width*.45,r.top+r.height*.4);x=c.x+rnd(-40,40);y=c.y+rnd(-40,40);}
+  const n=newNode(type,Math.round(x/10)*10,Math.round(y/10)*10);S.nodes.push(n);
+  if(['esp','pc','rpi'].includes(type)){const R=S.nodes.find(x=>x.type==='router');if(R)S.links.push({id:uid('l'),a:R.id,b:n.id});if(type==='pc'||type==='rpi'){let i=20;while(S.nodes.some(o=>o!==n&&o.props.ip&&o.props.ip===('10.0.1.'+i)))i++;n.props.ip='10.0.1.'+i;}}
+  else if(isPeriph(n)&&sel&&sel.kind==='node'){const s=N(sel.id);if(s){if(isApp(n)&&s.type==='relay')attach(n,s);else if(s.type==='esp')attach(n,s);else if(s.type==='relay'&&!isApp(n)){const e=N(s.props.parent);if(e)attach(n,e);}else if(isPeriph(s)&&s.props.parent&&N(s.props.parent).type==='esp'&&!isApp(n))attach(n,N(s.props.parent));}}
+  mkNode(n);drawWires();select({kind:'node',id:n.id},true);save();if(type==='esp')fwOf(n.id).boot();}
+function removeNode(id){const n=N(id);if(!n)return;S.nodes.forEach(x=>{if(x.props.parent===id){x.props.parent=null;x.props.pin=null;}});S.links=S.links.filter(l=>l.a!==id&&l.b!==id);
+  if(FW[id]){FW[id].stop();delete FW[id];}S.nodes=S.nodes.filter(x=>x.id!==id);delete RT[id];if(NE[id]){NE[id].el.remove();delete NE[id];}if(sel&&sel.id===id)sel=null;drawWires();buildInspector(true);save();}
+function removeWire(wid){const[k,id]=wid.split(':');if(k==='link')S.links=S.links.filter(l=>l.id!==id);else{const n=N(id);if(n){n.props.parent=null;n.props.pin=null;}}sel=null;drawWires();buildInspector(true);save();}
+function select(s,force){const same=sel&&s&&sel.kind===s.kind&&sel.id===s.id;sel=s;$$('.node.sel').forEach(x=>x.classList.remove('sel'));
+  if(s&&s.kind==='node'&&NE[s.id]){NE[s.id].el.classList.add('sel');}drawWires();if(!same||force)buildInspector(true);}
+/* ---------- interakce: tažení uzlů, propojování, pan, zoom ---------- */
+let drag=null,conn=null,pan=null;
+nodesEl.addEventListener('pointerdown',e=>{const nodeEl=e.target.closest('.node');if(!nodeEl)return;const id=nodeEl.dataset.id;const portEl=e.target.closest('.port');
+  if(portEl){e.preventDefault();e.stopPropagation();const tmp=document.createElementNS('http://www.w3.org/2000/svg','path');tmp.setAttribute('class','w sel');tmp.style.strokeDasharray='6 5';wiresEl.append(tmp);conn={id,side:portEl.dataset.side,tmp};return;}
+  e.stopPropagation();select({kind:'node',id});if(e.target.closest('button,input,select,.noDrag'))return;
+  const n=N(id);drag={id,sx:e.clientX,sy:e.clientY,ox:n.x,oy:n.y};});
+vp.addEventListener('pointerdown',e=>{if(e.target.closest('.node'))return;pan={sx:e.clientX,sy:e.clientY,ox:view.x,oy:view.y,moved:false};vp.classList.add('pan');vp.setPointerCapture(e.pointerId);});
+window.addEventListener('pointermove',e=>{
+  if(drag){const n=N(drag.id);n.x=Math.round((drag.ox+(e.clientX-drag.sx)/view.k)/10)*10;n.y=Math.round((drag.oy+(e.clientY-drag.sy)/view.k)/10)*10;NE[n.id].el.style.left=n.x+'px';NE[n.id].el.style.top=n.y+'px';drawWires();if(conn)return;}
+  if(conn){const A=N(conn.id),a=portPos(A,conn.side),b=screenToWorld(e.clientX,e.clientY);const g=conn.side==='out'?bez(a,b):bez(b,a);conn.tmp.setAttribute('d','M'+g.p0.x+' '+g.p0.y+' C'+g.c1.x+' '+g.c1.y+' '+g.c2.x+' '+g.c2.y+' '+g.p3.x+' '+g.p3.y);}
+  if(pan){const dx=e.clientX-pan.sx,dy=e.clientY-pan.sy;if(Math.abs(dx)+Math.abs(dy)>3)pan.moved=true;view.x=pan.ox+dx;view.y=pan.oy+dy;applyView();}});
+window.addEventListener('pointerup',e=>{
+  if(drag){drag=null;save();}
+  if(conn){const t=document.elementFromPoint(e.clientX,e.clientY);const ne=t&&t.closest&&t.closest('.node');conn.tmp.remove();if(ne&&ne.dataset.id!==conn.id)connect(conn.id,ne.dataset.id);conn=null;}
+  if(pan){vp.classList.remove('pan');if(!pan.moved)select(null);pan=null;save();}});
+vp.addEventListener('wheel',e=>{e.preventDefault();const k0=view.k;const k=clamp(k0*Math.exp(-e.deltaY*.0012),.3,1.8);const r=vp.getBoundingClientRect();const mx=e.clientX-r.left,my=e.clientY-r.top;view.x=mx-(mx-view.x)*(k/k0);view.y=my-(my-view.y)*(k/k0);view.k=k;applyView();save();},{passive:false});
+wiresEl.addEventListener('click',e=>{const t=e.target.closest('[data-wire]');if(t){e.stopPropagation();select({kind:'wire',id:t.dataset.wire});}});
+vp.addEventListener('dragover',e=>e.preventDefault());
+vp.addEventListener('drop',e=>{e.preventDefault();const t=e.dataTransfer.getData('text/plain');if(TYPES[t]){const w=screenToWorld(e.clientX,e.clientY);addNode(t,w.x-90,w.y-20);}});
+window.addEventListener('keydown',e=>{if(e.key==='Delete'||e.key==='Backspace'){const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;if(!sel)return;e.preventDefault();if(sel.kind==='wire')removeWire(sel.id);else removeNode(sel.id);}});
+function zoomBy(f){const r=vp.getBoundingClientRect();const k=clamp(view.k*f,.3,1.8);const mx=r.width/2,my=r.height/2;view.x=mx-(mx-view.x)*(k/view.k);view.y=my-(my-view.y)*(k/view.k);view.k=k;applyView();save();}
+function fitView(){if(!S.nodes.length)return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;S.nodes.forEach(n=>{x0=Math.min(x0,n.x);y0=Math.min(y0,n.y);x1=Math.max(x1,n.x+TYPES[n.type].w);y1=Math.max(y1,n.y+(n.type==='esp'?230:110));});
+  const r=vp.getBoundingClientRect();const k=clamp(Math.min((r.width-60)/(x1-x0),(r.height-60)/(y1-y0)),.3,1.1);view.k=k;view.x=(r.width-(x1-x0)*k)/2-x0*k;view.y=(r.height-(y1-y0)*k)/2-y0*k;applyView();save();}
+/* ---------- paleta ---------- */
+const PDESC={router:'Wi‑Fi AP + DHCP',esp:'ESP8266 · Wi‑Fi · ESPHome',pc:'Gotify, MQTT, terminál',rpi:'MQTT broker, služby',dht11:'teplota a vlhkost',pir:'detekce pohybu',button:'GPIO vstup',door:'magnetický kontakt',ldr:'analogové světlo (A0)',led:'GPIO / PWM',relay:'spíná zátěž',buzzer:'zvuková signalizace',lamp:'světlo, +300 lx',heater:'ohřívá místnost',fan:'chladí a odvlhčuje',kettle:'zvyšuje vlhkost'};
+function buildPalette(){const side=$('#side');const cats=[['Síť a zařízení',['router','esp','pc','rpi']],['Senzory',['dht11','pir','button','door','ldr']],['Výstupy',['led','relay','buzzer']],['Spotřebiče',['lamp','heater','fan','kettle']]];
+  cats.forEach(([name,types])=>{const c=h('div',{class:'cat'},h('h4',{},name));types.forEach(t=>{const b=h('button',{class:'pal',draggable:'true',title:'Klikni nebo přetáhni na plátno','data-type':t},h('div',{class:'ic',html:ico(t)}),h('span',{},TYPES[t].label,h('small',{},PDESC[t])));
+    b.addEventListener('click',()=>addNode(t));b.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',t);e.dataTransfer.effectAllowed='copy';});c.append(b);});side.append(c);});}
+/* ================= inspektor ================= */
+const insp=$('#insp');let tabState={};let curTab='cfg';let logSeen=0,logFw=null;
+const fld=(label,input,hint)=>h('label',{class:'fld'},h('span',{class:'fl'},label),input,hint&&h('small',{},hint));
+const tog=(val,on)=>{const i=h('input',{type:'checkbox',checked:!!val});i.addEventListener('change',()=>on(i.checked));return h('span',{class:'tog'},i,h('i'));};
+function inp(n,key,o){o=o||{};const i=h('input',{class:'inp',type:o.type||'text',value:n.props[key]??'',placeholder:o.ph||'',min:o.min,max:o.max,step:o.step,maxlength:o.maxlength});
+  i.addEventListener('input',()=>{let v=i.value;if(o.type==='number')v=v===''?'':Number(v);if(o.valid&&!o.valid(v)){i.style.borderColor='var(--err)';return;}i.style.borderColor='';n.props[key]=v;afterProp(n,key);});return i;}
+function afterProp(n,key){NE[n.id]&&NE[n.id].upd();drawWires();save();if(key==='name'||key==='hostname'||key==='ip'||key==='ssid')refreshHeader(n);}
+function refreshHeader(n){const t=$('#ihname');if(t&&document.activeElement!==t)t.value=n.props.name;}
+const sel_=(opts,val,on)=>{const s=h('select',{class:'sel',style:'width:100%'},opts.map(o=>{const[v,l]=Array.isArray(o)?o:[o,o];return h('option',{value:v,selected:String(v)===String(val)},l);}));s.addEventListener('change',()=>on(s.value));return s;};
+function yamlHL(src,errs){const eset=new Set(errs.map(p=>p.line));return src.split('\n').map((ln,i)=>{
+  let c='',code=ln;const m=/(^|\s)#/.exec(ln);let inq=null,ci=-1;for(let k=0;k<ln.length;k++){const ch=ln[k];if(inq){if(ch===inq)inq=null;}else if(ch==='"'||ch==="'")inq=ch;else if(ch==='#'&&(k===0||/\s/.test(ln[k-1]))){ci=k;break;}}
+  if(ci>=0){code=ln.slice(0,ci);c='<span class="yc">'+esc(ln.slice(ci))+'</span>';}
+  let o=esc(code).replace(/^(\s*(?:-\s+)*)([A-Za-z_][\w.\-]*)(:)(?=\s|$)/,'$1<span class="yk">$2</span>$3').replace(/(&quot;[^]*?&quot;|'[^']*')/g,'<span class="ys">$1</span>').replace(/(!secret|!lambda)/g,'<span class="yt">$1</span>').replace(/(:\s+)(-?\d+(?:\.\d+)?[a-z]*|true|false|on|off)(\s*$)/gi,'$1<span class="yn">$2</span>$3').replace(/(GPIO\d+|\bD[0-8]\b|\bA0\b)/g,'<span class="yb">$1</span>');
+  const row=o+c;return eset.has(i+1)?'<span style="background:rgba(255,99,112,.16);display:inline-block;min-width:100%;box-shadow:inset 3px 0 var(--err)">'+row+' </span>':row;}).join('\n')+'\n';}
+function yamlEditor(n){const f=fwOf(n.id);const wrap=h('div',{style:'display:flex;flex-direction:column;flex:1;min-height:0'});
+  const status=h('span',{class:'badge'}),probs=h('div',{class:'probs'});
+  const ta=h('textarea',{class:'yin',spellcheck:'false',autocapitalize:'off',autocomplete:'off',wrap:'off','aria-label':'ESPHome YAML'});ta.value=n.props.yaml;
+  const pre=h('pre',{class:'yh','aria-hidden':'true'}),gut=h('pre',{class:'yg','aria-hidden':'true'});
+  const ed=h('div',{class:'yed'},gut,pre,ta);let probList=[];
+  const render=()=>{const errs=probList.filter(p=>p.level==='error');pre.innerHTML=yamlHL(ta.value,errs);const cnt=ta.value.split('\n').length;let g='';for(let i=1;i<=cnt+1;i++)g+=(i>cnt?'':'<span style="'+(errs.some(p=>p.line===i)?'color:var(--err);font-weight:700':'')+'">'+i+'</span>')+'\n';gut.innerHTML=g;pre.scrollTop=ta.scrollTop;pre.scrollLeft=ta.scrollLeft;gut.scrollTop=ta.scrollTop;};
+  const validate=()=>{const tmp=compileConfig({props:{yaml:ta.value},id:n.id});probList=tmp.probs;const er=probList.filter(p=>p.level==='error').length,wr=probList.filter(p=>p.level==='warn').length;
+    status.className='badge '+(er?'err':wr?'warn':'on');status.textContent=er?er+' chyb'+(er>1?'y':'a'):wr?wr+' upozornění':'konfigurace OK';
+    probs.replaceChildren(...(probList.length?probList.sort((a,b)=>a.line-b.line).map(p=>h('div',{class:'prob '+p.level,onclick:()=>jump(p.line)},h('b',{},p.level==='error'?'CHYBA':'VAROVÁNÍ'),h('span',{style:'flex:1'},p.msg),h('span',{class:'ln'},'ř. '+p.line))):[h('div',{class:'ok-line'},'✓ YAML je platný a odpovídá podporovaným komponentám.')]));
+    render();dirty();};
+  const jump=l=>{const lines=ta.value.split('\n');let pos=0;for(let i=0;i<l-1&&i<lines.length;i++)pos+=lines[i].length+1;ta.focus();ta.setSelectionRange(pos,pos+(lines[l-1]||'').length);ta.scrollTop=Math.max(0,(l-4)*20);render();};
+  const dirtyB=h('span',{class:'badge warn',hidden:true},'změněno – nenahráno');const dirty=()=>{dirtyB.hidden=!(f.deployed!==undefined&&f.deployed!==ta.value);};
+  let vt=null;ta.addEventListener('input',()=>{n.props.yaml=ta.value;render();clearTimeout(vt);vt=setTimeout(validate,250);save();});
+  ta.addEventListener('scroll',()=>{pre.scrollTop=ta.scrollTop;pre.scrollLeft=ta.scrollLeft;gut.scrollTop=ta.scrollTop;});
+  ta.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=ta.selectionStart,en=ta.selectionEnd;ta.setRangeText('  ',s,en,'end');ta.dispatchEvent(new Event('input'));}
+    if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();flash();}});
+  const flash=async()=>{n.props.yaml=ta.value;validate();const r=await f.boot();f.deployed=n.props.yaml;dirty();
+    if(!r.ok&&n.props.power!==false){toast('Překlad selhal','Oprav chyby v YAML (viz seznam pod editorem).','err');}else if(r.ok){toast('Nahráno do '+n.props.name,'Firmware '+ESPHOME_VER+' – zařízení se restartovalo');curTab==='cfg'&&0;}
+    NE[n.id]&&NE[n.id].upd();};
+  const tpl=sel_([['','Vložit příklad…'],['dht','DHT11 teplota/vlhkost'],['pir','PIR pohyb'],['btn','Tlačítko → Gotify'],['led','LED (PWM světlo)'],['relay','Relé / spínač'],['ldr','Fotorezistor ADC'],['mqtt','MQTT broker'],['interval','Interval + podmínka']],'',v=>{if(!v)return;const S_={dht:`
+sensor:
+  - platform: dht
+    pin: D2
+    model: DHT11
+    temperature:
+      name: "Teplota"
+    humidity:
+      name: "Vlhkost"
+    update_interval: 10s
+`,pir:`
+binary_sensor:
+  - platform: gpio
+    pin: D6
+    name: "Pohyb"
+    device_class: motion
+`,btn:`
+binary_sensor:
+  - platform: gpio
+    pin:
+      number: D1
+      mode: INPUT_PULLUP
+      inverted: true
+    name: "Tlačítko"
+    on_press:
+      then:
+        - http_request.post:
+            url: "http://10.0.1.32:80/message?token=simulace"
+            request_headers:
+              Content-Type: "application/json"
+            json:
+              title: "Zvonek"
+              message: "Někdo stiskl tlačítko"
+`,led:`
+output:
+  - platform: esp8266_pwm
+    pin: D5
+    id: led_out
+
+light:
+  - platform: monochromatic
+    output: led_out
+    name: "LED"
+`,relay:`
+switch:
+  - platform: gpio
+    pin: D7
+    id: rele1
+    name: "Relé"
+`,ldr:`
+sensor:
+  - platform: adc
+    pin: A0
+    name: "Osvětlení"
+    update_interval: 5s
+    filters:
+      - multiply: 1000
+    unit_of_measurement: "lx"
+`,mqtt:`
+mqtt:
+  broker: 10.0.1.10
+  topic_prefix: dum/${'$'}{name}
+`,interval:`
+interval:
+  - interval: 10s
+    then:
+      - logger.log: "tik"
+`};const add=S_[v];if(!add)return;let t=ta.value.replace(/\s*$/,'\n');ta.value=t+add;ta.dispatchEvent(new Event('input'));ta.scrollTop=ta.scrollHeight;tpl.value='';});
+  const tb=h('div',{class:'ytool'},h('button',{class:'btn pri',onclick:flash,title:'Ctrl+Enter'},h('span',{html:'<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>'}),'Nahrát a spustit'),tpl,status,dirtyB);
+  wrap.append(tb,ed,probs);ta.value=n.props.yaml;validate();wrap._validate=validate;return wrap;}
+function logView(n){const f=fwOf(n.id);logFw=f;logSeen=0;const box=h('div',{class:'logv',id:'logbox'});
+  const bar=h('div',{class:'ytool'},h('b',{},'Logger'),h('span',{style:'color:var(--muted)'},'sériová konzola / ESPHome logs'),h('span',{class:'sp'}),h('button',{class:'btn sm',onclick:()=>{f.logs.length=0;logSeen=0;box.textContent='';}},'Vymazat'),h('button',{class:'btn sm',onclick:()=>UI.rebootNode(n.id)},'Restart ESP'));
+  const w=h('div',{style:'display:flex;flex-direction:column;flex:1;min-height:0'},bar,box);w._pump=()=>{const stick=box.scrollTop+box.clientHeight>=box.scrollHeight-30;let add=false;
+    for(const l of f.logs){if(l.n<=logSeen)continue;logSeen=l.n;add=true;const d=h('div',{class:'l-'+l.lv});d.textContent='['+fmtUp(l.t).slice(3,12)+']['+l.lv+']['+l.tag+':'+pad(Math.floor(Math.random()*400),3)+']: '+l.msg;box.append(d);}
+    while(box.childElementCount>600)box.firstChild.remove();if(add&&stick)box.scrollTop=box.scrollHeight;
+    if(!f.logs.length&&!box.childElementCount&&!box._e){box._e=1;box.append(h('div',{class:'empty'},f.running?'Čekám na výstup…':'Zařízení neběží. Nahraj konfiguraci.'));}else if(f.logs.length&&box._e){box._e=0;box.firstChild&&box.firstChild.classList&&box.firstChild.classList.contains('empty')&&box.firstChild.remove();}};return w;}
+function entitiesView(n){const f=fwOf(n.id);const w=h('div',{class:'ib'});const holder=h('div',{style:'display:flex;flex-direction:column;gap:8px'});
+  const web=h('div',{class:'sec'});w.append(h('div',{class:'note'},h('div',{},h('b',{},'Entity zařízení'),h('p',{},'Stejné entity uvidíš ve Web Serveru, v API (Home Assistant) a přes MQTT. Ovládat je můžeš odsud.'))),holder,web);
+  const rows={};let sig='';
+  w._pump=()=>{const list=f.running?f.entList():[];const s=list.map(e=>e.kind+e.id).join(',');
+    if(s!==sig){sig=s;holder.replaceChildren();for(const k in rows)delete rows[k];
+      if(!list.length)holder.append(h('div',{class:'empty'},f.running?'Konfigurace neobsahuje žádné pojmenované entity.':'Zařízení neběží.'));
+      for(const e of list){const v=h('span',{class:'v'}),ctl=h('span',{class:'ctl'});
+        if(e.kind==='switch'||e.kind==='light'){ctl.append(h('button',{class:'btn sm',onclick:()=>f.cmd(e,'toggle')},'Přepnout'));if(e.kind==='light'&&e.p.platform==='monochromatic'){const r=h('input',{type:'range',min:'0',max:'100',style:'width:90px',value:Math.round(e.bright*100)});r.addEventListener('input',()=>f.applyLight(e,null,r.value/100));ctl.append(r);}}
+        const row=h('div',{class:'ent'},h('span',{class:'badge'},e.kind.replace('_',' ')),h('div',{class:'n'},h('b',{},e.name),h('small',{},e.kind+'.'+e.oid)),ctl,v);holder.append(row);rows[e.id]=v;}}
+    for(const e of list){const v=rows[e.id];if(v){const t=e.has?e.fmt()+(e.unit&&e.kind==='sensor'?' '+e.unit:''):'—';if(v.textContent!==t)v.textContent=t;}}
+    const wsOn=f.running&&f.cfg.web_server&&f.wifi.ok;const key=wsOn?f.wifi.ip:'';if(web._k!==key){web._k=key;web.replaceChildren(h('h5',{},'Web Server',h('span',{class:'badge '+(wsOn?'on':'')},wsOn?'http://'+f.wifi.ip+':'+(f.cfg.web_server.port||80):'vypnuto')),wsOn?h('div',{class:'mono',style:'color:var(--muted)'},'Otevři z terminálu počítače: curl http://'+f.wifi.ip+':'+(f.cfg.web_server.port||80)+'/sensor/…'):h('small',{style:'color:var(--dim)'},'Přidej do YAML sekci web_server: a připoj ESP k Wi‑Fi.'));}};
+  return w;}
+function pinsView(n){const w=h('div',{class:'ib'});const items=S.nodes.filter(x=>x.props.parent===n.id);
+  w.append(h('div',{class:'note'},h('div',{},h('b',{},'Zapojení pinů'),h('p',{},'Piny NodeMCU (D0–D8, A0). Přetažením z výstupního portu ESP na senzor/LED ho zapojíš; tady můžeš pin změnit. V YAML musí odpovídat – např. D2 = GPIO4.'))));
+  const t=h('table',{class:'t'},h('tr',{},h('th',{},'Prvek'),h('th',{},'Pin'),h('th',{},'GPIO'),h('th',{})));
+  items.forEach(it=>{const s=sel_(PINS.filter(p=>it.type==='ldr'?p.d==='A0':p.d!=='A0'&&p.d!=='TX'&&p.d!=='RX').map(p=>[p.d,p.d+' / GPIO'+p.g+(p.d==='D4'?' (LED)':p.d==='D3'||p.d==='D4'||p.d==='D8'?' (boot)':'')]),it.props.pin,v=>{const dup=S.nodes.find(x=>x!==it&&x.props.parent===n.id&&x.props.pin===v);if(dup){toast('Pin '+v+' je obsazený',dup.props.name,'warn');s.value=it.props.pin;return;}it.props.pin=v;NE[it.id].upd();NE[n.id].upd();save();w._re();});
+    t.append(h('tr',{},h('td',{},it.props.name),h('td',{},s),h('td',{class:'m'},it.props.pin==='A0'?'ADC':'GPIO'+D2G[it.props.pin]),h('td',{},h('button',{class:'btn sm ghost',onclick:()=>{it.props.parent=null;it.props.pin=null;drawWires();NE[it.id].upd();NE[n.id].upd();w._re();save();}},'Odpojit'))));});
+  if(items.length)w.append(h('div',{class:'wrapx'},t));else w.append(h('div',{class:'empty'},'K ESP zatím nic není připojeno.'));
+  w._re=()=>{buildInspector(true);};
+  w.append(h('div',{class:'sec'},h('h5',{},'Mapování NodeMCU'),h('div',{class:'mono',style:'color:var(--muted);line-height:1.7'},PINS.map(p=>p.d+'=GPIO'+p.g).join('  ·  ')),h('small',{style:'color:var(--dim)'},'GPIO0, GPIO2 a GPIO15 mají při startu zvláštní roli (boot režim). D4 = vestavěná modrá LED (aktivní v nule).')));return w;}
+function espProps(n){const w=h('div',{class:'ib'});const f=fwOf(n.id);
+  w.append(h('div',{class:'row2'},fld('Název v aplikaci',inp(n,'name')),fld('Místnost (okolní prostředí)',sel_(ROOMS,n.props.room,v=>{n.props.room=v;NE[n.id].upd();save();}),'Teplotu, vlhkost a světlo čte DHT11/LDR z této místnosti.')),
+    h('div',{class:'row2'},fld('MAC adresa',h('input',{class:'inp mono',value:n.props.mac,readonly:true})),fld('Síla signálu (dBm)',h('div',{class:'lbl'},(()=>{const r=h('input',{type:'range',min:-90,max:-30,value:n.props.rssi});const o=h('b',{style:'width:48px;text-align:right'},n.props.rssi);r.addEventListener('input',()=>{n.props.rssi=+r.value;o.textContent=r.value;save();});return h('span',{style:'display:flex;gap:8px;align-items:center;flex:1'},r,o);})()))),
+    h('div',{class:'sec'},h('h5',{},'Napájení a restart'),h('div',{class:'lbl'},h('span',{},'Zapnuto (USB 5 V)'),tog(n.props.power!==false,v=>{UI.setPower(n.id,v);})),h('div',{class:'ctl'},h('button',{class:'btn',onclick:()=>UI.rebootNode(n.id)},'Restartovat'),h('button',{class:'btn',onclick:()=>{const r=rt(n.id);const links=S.links.filter(l=>l.a===n.id||l.b===n.id);S.links=S.links.filter(l=>!links.includes(l));drawWires();toast('Wi‑Fi odpojena','Odpojil jsi ESP od routeru (simulace výpadku).','warn');buildInspector(true);save();}},'Odpojit od Wi‑Fi'))),
+    h('div',{class:'sec'},h('h5',{},'Obrázek čipu'),h('div',{class:'ctl'},h('img',{class:'espimg',src:ESP_IMG,style:'width:56px;height:56px;object-fit:contain;background:#0d0e12;border-radius:8px'}),h('label',{class:'btn'},'Nahrát PNG (272×272)',h('input',{type:'file',accept:'image/png,image/*',hidden:true,onchange:e=>{const fl=e.target.files[0];if(!fl)return;const rd=new FileReader();rd.onload=()=>{setEspImg(rd.result);toast('Obrázek nahrazen','Použije se na všech ESP uzlech.');};rd.readAsDataURL(fl);}})),h('button',{class:'btn ghost',onclick:()=>setEspImg(null)},'Výchozí')),h('small',{style:'color:var(--dim)'},'Vlastní PNG se uloží jen v tomto prohlížeči.')));return w;}
+function routerProps(n){const w=h('div',{class:'ib'});const P=n.props;
+  w.append(fld('Název',inp(n,'name')),h('div',{class:'row2'},fld('SSID',inp(n,'ssid')),fld('Heslo Wi‑Fi',inp(n,'pass'))),h('div',{class:'row2'},fld('IP routeru (brána)',inp(n,'ip',{valid:ipOk})),fld('Maska podsítě',inp(n,'mask',{valid:ipOk}))),fld('Začátek DHCP rozsahu (poslední oktet)',inp(n,'dhcpStart',{type:'number',min:2,max:250}),'ESP bez manual_ip dostane první volnou adresu od této hodnoty.'),
+    h('div',{class:'sec'},h('div',{class:'lbl'},h('span',{},'Zapnuto'),tog(P.power!==false,v=>{P.power=v;NE[n.id].upd();save();})),h('div',{class:'lbl'},h('span',{},'Připojeno k internetu'),tog(P.internet!==false,v=>{P.internet=v;NE[n.id].upd();save();}))),
+    h('div',{class:'sec'},h('h5',{},'DHCP klienti'),(()=>{const R=rt(n.id);const e=Object.entries(R.leases);return e.length?h('table',{class:'t'},e.map(([m,ip])=>h('tr',{},h('td',{class:'m'},m),h('td',{class:'m'},ip)))):h('small',{style:'color:var(--dim)'},'Zatím žádní klienti.');})()),
+    h('small',{style:'color:var(--dim)'},'Po změně SSID/hesla se ESP vlákna znovu připojují sama (nebo nahraj jiný YAML).'));return w;}
+function svcSec(n,key,label,defPort,extra){const s=n.props.services[key];return h('div',{class:'sec'},h('h5',{},label,tog(s.on,v=>{s.on=v;NE[n.id].upd();save();})),h('div',{class:'row2'},fld('Port',(()=>{const i=h('input',{class:'inp',type:'number',value:s.port,min:1,max:65535});i.addEventListener('input',()=>{s.port=+i.value;NE[n.id].upd();save();});return i;})()),extra||h('span')));}
+function netProps(n){const w=h('div',{class:'ib'});const P=n.props;
+  w.append(h('div',{class:'row2'},fld('Název',inp(n,'name')),fld('Hostname (.local)',inp(n,'hostname'))),h('div',{class:'row2'},fld('IP adresa',inp(n,'ip',{valid:ipOk}),'Musí být ve stejné podsíti jako router (maska).'),fld('Napájení',h('div',{style:'padding-top:6px'},tog(P.power!==false,v=>{P.power=v;NE[n.id].upd();save();})))),
+    h('h5',{style:'margin:6px 0 0;font-size:12px;color:var(--muted)'},'SLUŽBY NA ZAŘÍZENÍ'),
+    svcSec(n,'gotify','Gotify server (push notifikace)',80,fld('Token aplikace (volitelně)',(()=>{const i=h('input',{class:'inp mono',value:P.services.gotify.token,placeholder:'prázdné = přijme jakýkoli token'});i.addEventListener('input',()=>{P.services.gotify.token=i.value.trim();save();});return i;})())),
+    svcSec(n,'mqtt','MQTT broker (Mosquitto)',1883),svcSec(n,'echo','HTTP server (přijímá a loguje požadavky)',8000));
+  const link=S.links.find(l=>l.a===n.id||l.b===n.id);w.append(h('div',{class:'note'+(link?' n-ok':'')},h('div',{},h('b',{},link?'Připojeno k routeru '+N(link.a===n.id?link.b:link.a).props.name:'Nepřipojeno k routeru'),h('p',{},link?'Ethernet. Komunikuje s ostatními zařízeními v podsíti.':'Propoj výstupní port routeru s tímto zařízením.'))));return w;}
+function periphProps(n){const w=h('div',{class:'ib'});const P=n.props;const par=P.parent&&N(P.parent);
+  w.append(fld('Název',inp(n,'name')));
+  if(par&&par.type==='esp')w.append(fld('Připojeno k pinu',sel_(PINS.filter(p=>n.type==='ldr'?p.d==='A0':p.d!=='A0'&&p.d!=='RX'&&p.d!=='TX').map(p=>[p.d,p.d+' / GPIO'+p.g]),P.pin,v=>{const dup=S.nodes.find(x=>x!==n&&x.props.parent===P.parent&&x.props.pin===v);if(dup){toast('Pin '+v+' je obsazený',dup.props.name,'warn');buildInspector(true);return;}P.pin=v;NE[n.id].upd();NE[par.id].upd();drawWires();save();}),'V YAML použij stejný pin (D = NodeMCU, GPIOx = čip).'));
+  w.append(h('div',{class:'note'+(par?' n-ok':'')},h('div',{},h('b',{},par?'Zapojeno: '+par.props.name:'Nezapojeno'),h('p',{},par?(par.type==='relay'?'Spotřebič je napájen přes kontakt relé.':'Prvek je připojen k pinu '+(P.pin||'?')+'.'):'Přetáhni výstupní port ESP (nebo relé) na tento prvek.'))));
+  if(n.type==='dht11')w.append(h('small',{style:'color:var(--dim)'},'Měří hodnoty místnosti ESP, ke kterému je zapojen. DHT11: ±2 °C, ±5 % RH, rozsah 0–50 °C / 20–90 %.'));
+  if(n.type==='button'||n.type==='door')w.append(fld('Zapojení',sel_([['vcc','na 3V3 (log. 1 při sepnutí)'],['gnd','na GND (log. 0 při sepnutí, použij INPUT_PULLUP)']],P.wiring,v=>{P.wiring=v;NE[n.id].upd();save();})));
+  if(n.type==='pir')w.append(h('div',{class:'sec'},h('div',{class:'lbl'},h('span',{},'Náhodní lidé procházející místností'),tog(P.auto!==false,v=>{P.auto=v;save();}))));
+  if(n.type==='led')w.append(fld('Barva',h('input',{type:'color',value:P.color,class:'inp',style:'height:34px;padding:2px',oninput:e=>{P.color=e.target.value;NE[n.id].upd();save();}})));
+  if(n.type==='relay')w.append(fld('Aktivní úroveň',sel_([['high','HIGH (běžné tranzistorové moduly)'],['low','LOW (modul s optočlenem)']],P.active,v=>{P.active=v;NE[n.id].upd();save();}),'U LOW relé použij v YAML pin s inverted: true.'));
+  if(isApp(n))w.append(fld('Příkon (W)',inp(n,'watts',{type:'number',min:1,max:3500})));
+  return w;}
+function wireView(wid){const[k,id]=wid.split(':');let desc='';if(k==='link'){const l=S.links.find(x=>x.id===id);desc=l?N(l.a).props.name+' ↔ '+N(l.b).props.name:'';}else{const c=N(id);desc=c?c.props.name+' → '+(c.props.parent?N(c.props.parent).props.name:'')+(c.props.pin?' ('+c.props.pin+')':''):'';}
+  return h('div',{class:'ib'},h('div',{class:'note'},h('div',{},h('b',{},k==='link'?'Síťové spojení':'Zapojení vodiče'),h('p',{},desc))),h('button',{class:'btn danger',onclick:()=>removeWire(wid)},'Odpojit'));}
+/* terminál */
+function termView(n){const w=h('div',{style:'display:flex;flex-direction:column;flex:1;min-height:0'});const out=h('div',{class:'term'});const R=rt(n.id);R.hist=R.hist||[];let hi=R.hist.length;
+  const inpEl=h('input',{type:'text',spellcheck:'false',autocomplete:'off',autocapitalize:'off','aria-label':'Příkaz'});
+  const P=(t,c)=>{const d=h('div',{class:c||''});d.textContent=t;out.append(d);out.scrollTop=out.scrollHeight;};
+  const user=n.type==='rpi'?'pi':'user',host=()=>n.props.hostname;
+  P('Terminál '+n.props.name+' ('+n.props.ip+') – napiš „help“.','l-C');
+  const run=async line=>{P(user+'@'+host()+':~$ '+line,'l-I');line=line.trim();if(!line)return;R.hist.push(line);hi=R.hist.length;const a=tokenize(line);const cmd=a.shift();
+    if(!devUp(n)&&cmd!=='clear'){P(n.props.power===false?'zařízení je vypnuté':'síť není dostupná – propoj zařízení s routerem','l-E');return;}
+    try{switch(cmd){
+      case'help':P('help · clear · hostname · ifconfig · ping [-c N] <host> · curl [-X M] [-H "k: v"] [-d data] <url>\nmosquitto_pub -h <broker> [-p port] -t <topic> -m <msg> [-r]\nmosquitto_sub -h <broker> [-p port] -t <filtr> [-W sekundy]\ngotify  (zobrazí přijaté zprávy na tomto zařízení)');break;
+      case'clear':out.textContent='';break;case'hostname':P(host());break;
+      case'ifconfig':case'ip':{const r=routerOf(n);P('eth0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>\n        inet '+n.props.ip+'  netmask '+(r?r.props.mask:'255.255.255.0')+'  gateway '+(r?r.props.ip:'—'));break;}
+      case'ping':{let c=4,host_=null;for(let i=0;i<a.length;i++){if(a[i]==='-c')c=+a[++i]||4;else host_=a[i];}if(!host_){P('ping: chybí cíl','l-E');break;}P('PING '+host_+' 56 bytes');let ok=0;for(let i=0;i<c;i++){const r=await netPing(n,host_);if(r.ok){ok++;P('64 bytes from '+(r.ip||host_)+': icmp_seq='+(i+1)+' ttl=64 time='+r.ms.toFixed(1)+' ms');}else P('From '+n.props.ip+' icmp_seq='+(i+1)+' '+r.err,'l-W');await sim.sleep(1000);}P('--- '+c+' odesláno, '+ok+' přijato, '+Math.round((c-ok)/c*100)+'% ztráta','l-C');break;}
+      case'curl':{let method='GET',headers={},data,url=null,verbose=false;for(let i=0;i<a.length;i++){const x=a[i];if(x==='-X')method=a[++i].toUpperCase();else if(x==='-H'){const s=a[++i],k=s.indexOf(':');headers[s.slice(0,k).trim()]=s.slice(k+1).trim();}else if(x==='-d'||x==='--data'){data=a[++i];if(method==='GET')method='POST';if(!Object.keys(headers).some(k=>k.toLowerCase()==='content-type'))headers['Content-Type']='application/x-www-form-urlencoded';}else if(x==='-u'){headers.Authorization='Basic '+btoa(a[++i]);}else if(x==='-v'||x==='-i')verbose=true;else if(!x.startsWith('-'))url=x;}
+        if(!url){P('curl: zadej URL','l-E');break;}if(!/^https?:/i.test(url))url='http://'+url;const r=await netRequest(n,{method,url,headers,body:data,timeout:8000});
+        if(!r.ok)P('curl: ('+(/refused/.test(r.err)?7:/timeout/.test(r.err)?28:/DNS/.test(r.err)?6:35)+') '+r.err,'l-E');else{if(verbose)P('< HTTP/1.1 '+r.status+'\n'+Object.entries(r.headers||{}).filter(([k])=>!/^x-esp/.test(k)).map(([k,v])=>'< '+k+': '+v).join('\n'),'l-C');let b=r.body;try{if(/json/.test((r.headers||{})['content-type']||''))b=JSON.stringify(JSON.parse(b),null,2);}catch(e){}
+          const mm=/<title>/.test(b)&&r.status===200?b.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim():b;P(mm,r.status>=400?'l-W':'');if(r.status>=400)P('(HTTP '+r.status+')','l-W');}break;}
+      case'gotify':{if(!R.gotify.length)P('žádné zprávy');R.gotify.forEach(m=>P('['+fmtClock(m.t)+'] '+(m.title?m.title+' – ':'')+m.message+'  (od '+m.from+')'));R.unread=0;NE[n.id].upd();break;}
+      case'mosquitto_pub':{let host_='localhost',port=1883,t,m='',ret=false;for(let i=0;i<a.length;i++){const x=a[i];if(x==='-h')host_=a[++i];else if(x==='-p')port=+a[++i];else if(x==='-t')t=a[++i];else if(x==='-m')m=a[++i];else if(x==='-r')ret=true;}
+        if(!t){P('mosquitto_pub: chybí -t','l-E');break;}const bf=host_==='localhost'?{node:n}:brokerFind(n,host_,port);const ln=host_==='localhost'&&!(listen(n,port)&&listen(n,port).kind==='mqtt')?{err:'refused'}:bf;if(ln.err){P('Error: Connection '+(ln.err==='refused'?'refused.':'timed out.'),'l-E');break;}await sim.sleep(8);animate(n.id,ln.node.id,'#d98cf5');brokerPublish(ln.node.id,t,m,{retain:ret,from:n.props.name});P('odesláno → '+t,'l-C');break;}
+      case'mosquitto_sub':{let host_='localhost',port=1883,t='#',wt=5;for(let i=0;i<a.length;i++){const x=a[i];if(x==='-h')host_=a[++i];else if(x==='-p')port=+a[++i];else if(x==='-t')t=a[++i];else if(x==='-W')wt=+a[++i];}
+        const ln=host_==='localhost'&&listen(n,port)&&listen(n,port).kind==='mqtt'?{node:n}:brokerFind(n,host_,port);if(ln.err){P('Error: Connection '+(ln.err==='refused'?'refused.':'timed out.'),'l-E');break;}P('(odběr '+t+' po dobu '+wt+' s…)','l-C');
+        const cl={id:'sub-'+uid(''),subs:[],onMessage:(tp,pl)=>P(tp+' '+pl)};brokerConnect(ln.node.id,cl);brokerSubscribe(ln.node.id,cl,t);await sim.sleep(wt*1000);brokerDisconnect(ln.node.id,cl.id);P('(konec odběru)','l-C');break;}
+      default:P(cmd+': příkaz nenalezen (zkus „help“)','l-E');}}catch(e){P('chyba: '+e.message,'l-E');}};
+  inpEl.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=inpEl.value;inpEl.value='';run(v);}else if(e.key==='ArrowUp'){if(hi>0)inpEl.value=R.hist[--hi]||'';e.preventDefault();}else if(e.key==='ArrowDown'){hi=Math.min(R.hist.length,hi+1);inpEl.value=R.hist[hi]||'';e.preventDefault();}});
+  w.append(out,h('div',{class:'tin'},h('span',{},user+'@'+host()+':~$'),inpEl));setTimeout(()=>inpEl.focus(),30);return w;}
+function tokenize(s){const r=[];let cur='',q=null,has=false;for(const c of s){if(q){if(c===q)q=null;else cur+=c;}else if(c==='"'||c==="'"){q=c;has=true;}else if(/\s/.test(c)){if(cur||has){r.push(cur);cur='';has=false;}}else cur+=c;}if(cur||has)r.push(cur);return r;}
+function gotifyView(n){const w=h('div',{class:'ib'});const R=rt(n.id);R.unread=0;const list=h('div',{style:'display:flex;flex-direction:column;gap:8px'});let seq=-1;
+  const sv=n.props.services.gotify;w.append(h('div',{class:'note'+(sv.on?' n-ok':'')},h('div',{},h('b',{},sv.on?'Gotify běží na :'+sv.port:'Gotify je vypnutý'),h('p',{},sv.on?'ESP posílá POST /message?token=… s JSON { title, message, priority }.':'Zapni službu v záložce Vlastnosti.'))),list);
+  w._pump=()=>{R.unread=0;const key=R.gotify.length+':'+(R.gotify[0]&&R.gotify[0].id);if(key===seq)return;seq=key;list.replaceChildren(...(R.gotify.length?R.gotify.map(m=>h('div',{class:'nitem'},h('b',{},(m.title||'(bez názvu)')+(m.priority?' · priorita '+m.priority:'')),h('div',{},m.message),h('small',{},fmtClock(m.t)+' · od '+m.from))):[h('div',{class:'empty'},'Zatím nepřišla žádná zpráva.')]));};return w;}
+function mqttView(n){const w=h('div',{class:'ib'});const B=BR(n.id);const clients=h('div',{class:'mono',style:'color:var(--muted)'}),msgs=h('div'),ret=h('div');let key='';
+  const t=h('input',{class:'inp',placeholder:'topic',value:'dum/test'}),m=h('input',{class:'inp',placeholder:'zpráva',value:'ON'});
+  w.append(h('div',{class:'sec'},h('h5',{},'Klienti'),clients),h('div',{class:'sec'},h('h5',{},'Publikovat'),h('div',{class:'row2'},t,m),h('button',{class:'btn',onclick:()=>brokerPublish(n.id,t.value,m.value,{from:'ruční'})},'Odeslat')),h('div',{class:'sec'},h('h5',{},'Zprávy'),msgs));
+  w._pump=()=>{const k=B.msgs.length+':'+B.clients.size;if(k===key)return;key=k;clients.textContent=B.clients.size?[...B.clients.keys()].join(', '):'žádní klienti';msgs.replaceChildren(...(B.msgs.length?B.msgs.slice(-60).reverse().map(x=>h('div',{class:'msg'},fmtClock(x.t)+' ',h('i',{},x.topic),' '+x.payload+(x.retain?' (retain)':''))):[h('div',{class:'empty'},'Zatím žádné zprávy.')]));};return w;}
+function webView(n){const f=fwOf(n.id);const w=h('div',{class:'ib'});const box=h('div');w.append(h('div',{class:'note'},h('div',{},h('b',{},'Web server zařízení'),h('p',{},'Náhled stránky, kterou by vrátilo ESP na http://IP/ (aktualizuje se živě).'))),box);let last='';
+  w._pump=()=>{if(!f.running||!f.cfg.web_server||!f.wifi.ok){if(last!=='x'){last='x';box.replaceChildren(h('div',{class:'empty'},'Web server neběží (chybí sekce web_server: nebo Wi‑Fi).'));}return;}
+    const r=f.webHandler({method:'GET',path:'/',qs:'',query:{},headers:{},body:'',srcIp:'ui',srcName:'ui',silent:true});f.logs.pop();const ui=JSON.parse(r.headers['x-esp-ui']);const s=JSON.stringify(ui);if(s===last)return;last=s;
+    box.replaceChildren(h('div',{class:'wui'},h('h2',{},ui.title),...ui.items.map(x=>h('div',{class:'r'},h('span',{},x.name),h('span',{},x.kind==='sensor'||x.kind==='binary_sensor'?x.state+(x.unit?' '+x.unit:''):h('button',{class:'btn sm',style:'background:#eee;color:#111;border-color:#ccc',onclick:()=>{const e=f.entList().find(q=>q.oid===x.oid&&q.kind===x.kind);e&&f.cmd(e,'toggle');}},x.state)))),h('div',{style:'color:#888;font-size:11px;margin-top:6px'},'esphome v'+ESPHOME_VER+', web_server')));};return w;}
+function propsFor(n){return n.type==='esp'?espProps(n):n.type==='router'?routerProps(n):isNet(n)?netProps(n):periphProps(n);}
+function tabsFor(n){if(n.type==='esp')return[['cfg','YAML konfigurace'],['log','Logy'],['ent','Entity'],['web','Web UI'],['pin','Piny'],['props','Vlastnosti']];
+  if(n.type==='router')return[['props','Vlastnosti']];if(n.type==='pc'||n.type==='rpi'){const t=[['term','Terminál'],['gotify','Gotify'],['props','Vlastnosti']];if(n.props.services.mqtt.on)t.splice(2,0,['mqtt','MQTT']);return t;}return[['props','Vlastnosti']];}
+function buildInspector(force){const s=sel;
+  if(!s){insp.hidden=true;return;}insp.hidden=false;
+  if(s.kind==='wire'){insp.replaceChildren(h('div',{class:'ih'},h('div',{class:'ic',html:ico('router')}),h('div',{style:'flex:1'},h('b',{},'Vodič'))),wireView(s.id));return;}
+  const n=N(s.id);if(!n){insp.hidden=true;return;}const tabs=tabsFor(n);const k=n.id;if(!tabs.some(t=>t[0]===(tabState[k]||tabs[0][0])))tabState[k]=tabs[0][0];const cur=tabState[k]||tabs[0][0];curTab=cur;
+  const head=h('div',{class:'ih'},h('div',{class:'ic',html:ico(n.type)}),h('div',{style:'flex:1;min-width:0'},h('input',{id:'ihname',value:n.props.name,'aria-label':'Název',oninput:e=>{n.props.name=e.target.value;NE[n.id].upd();save();}}),h('small',{},TYPES[n.type].label+' · '+n.id)),
+    h('button',{class:'btn sm danger',onclick:()=>removeNode(n.id),title:'Smazat (Del)'},'Smazat'),h('button',{class:'btn sm ghost','aria-label':'Zavřít',onclick:()=>select(null)},'✕'));
+  const tb=h('div',{class:'tabs'},tabs.map(([id,l])=>{const b=h('button',{class:'tab'+(id===cur?' act':''),onclick:()=>{tabState[k]=id;buildInspector(true);}},l);return b;}));
+  let body;logFw=null;
+  if(n.type==='esp'){body=cur==='cfg'?yamlEditor(n):cur==='log'?logView(n):cur==='ent'?entitiesView(n):cur==='web'?webView(n):cur==='pin'?pinsView(n):propsFor(n);if(cur==='cfg')body.className='ib flush',body.style.cssText='display:flex;flex-direction:column;flex:1;min-height:0';if(cur==='log')body.className='ib flush';}
+  else if(cur==='term'){body=termView(n);}else if(cur==='gotify')body=gotifyView(n);else if(cur==='mqtt')body=mqttView(n);else body=propsFor(n);
+  if(cur==='term'||cur==='log'){body.className=(body.className||'')+' ib flush';}
+  insp.replaceChildren(head,tb,body);insp._body=body;if(body._pump)body._pump();}
+function pumpInspector(){const b=insp._body;if(b&&b._pump&&!insp.hidden)b._pump();}
+/* ================= hlavní smyčka, dialogy, start ================= */
+const UI={
+  gotifyToast(node,m){toast('🔔 '+(m.title||'Gotify'),m.message+' · '+node.props.name);const e=NE[node.id];e&&e.upd();},
+  async rebootNode(id){const n=N(id);if(!n)return;const f=fwOf(id);f.stop();NE[id]&&NE[id].upd();await sim.sleep(600);const r=await f.boot();f.deployed=n.props.yaml;NE[id]&&NE[id].upd();if(sel&&sel.id===id&&curTab==='cfg')0;},
+  setPower(id,on){const n=N(id);n.props.power=on;if(!on){fwOf(id).stop();const r=rt(id);r.pins={};r.pwm={};}else fwOf(id).boot().then(()=>{fwOf(id).deployed=n.props.yaml;});NE[id].upd();save();}};
+function modal(title,body,footer){const m=$('#modal');m.hidden=false;m.replaceChildren(h('div',{class:'mbox',role:'dialog','aria-label':title},h('header',{},title,h('button',{class:'btn sm ghost',onclick:closeModal,'aria-label':'Zavřít'},'✕')),h('div',{class:'mb'},body),footer&&h('footer',{},footer)));}
+const closeModal=()=>{$('#modal').hidden=true;};
+$('#modal').addEventListener('pointerdown',e=>{if(e.target.id==='modal')closeModal();});
+window.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+function secretsModal(){const rows=h('div',{style:'display:flex;flex-direction:column;gap:8px'});const draw=()=>{rows.replaceChildren(...Object.keys(S.secrets).map(k=>{const v=h('input',{class:'inp',value:S.secrets[k]});v.addEventListener('input',()=>{S.secrets[k]=v.value;save();});return h('div',{style:'display:grid;grid-template-columns:150px 1fr auto;gap:8px;align-items:center'},h('code',{},k),v,h('button',{class:'btn sm ghost',onclick:()=>{delete S.secrets[k];draw();save();}},'✕'));}));};draw();
+  const nk=h('input',{class:'inp',placeholder:'nový_klíč'});modal('secrets.yaml',h('div',{style:'display:flex;flex-direction:column;gap:12px'},h('p',{style:'margin:0;color:var(--muted)'},'Hodnoty pro ',h('code',{},'!secret klíč'),' v YAML. Wi‑Fi údaje musí odpovídat SSID a heslu routeru, jinak se ESP nepřipojí.'),rows,h('div',{style:'display:flex;gap:8px'},nk,h('button',{class:'btn',onclick:()=>{const k=slug(nk.value);if(k&&!(k in S.secrets)){S.secrets[k]='';draw();nk.value='';save();}}},'Přidat'))),h('button',{class:'btn pri',onclick:()=>{closeModal();S.nodes.filter(n=>n.type==='esp').forEach(n=>UI.rebootNode(n.id));toast('Secrets uloženy','ESP se restartují.');}},'Uložit a restartovat ESP'));}
+function helpModal(){modal('Nápověda',h('div',{html:`<h4>Ovládání</h4><ul><li>Prvky přidáš kliknutím nebo přetažením z levé palety. Tažením za hlavičku je přesuneš.</li><li>Spojení vytvoříš tažením z <b>pravého kolečka</b> uzlu na jiný uzel: router → ESP/PC/RPi (Wi‑Fi nebo Ethernet), ESP → senzor/LED/relé, relé → spotřebič.</li><li>Vodič smažeš kliknutím na něj a klávesou Del. Uzel kliknutím vybereš a otevře se jeho editor vpravo.</li></ul>
+<h4>ESPHome YAML</h4><ul><li>Každé ESP má záložku <b>YAML konfigurace</b>. <code>Ctrl+Enter</code> nebo „Nahrát a spustit“ konfiguraci zkompiluje a ESP restartuje. Chyby se ukazují po řádcích.</li><li>Podporováno: <code>esphome, esp8266, wifi (+manual_ip), logger, api, ota, web_server, mqtt, http_request, sensor (dht, adc, uptime, wifi_signal, template), binary_sensor (gpio, status, template), switch (gpio, output, template, restart), output (gpio, esp8266_pwm), light (monochromatic, binary), interval, script, status_led</code>.</li><li>Akce: <code>http_request.get/post, switch/light/output.*, delay, if, repeat, wait_until, lambda, logger.log, mqtt.publish, script.execute</code>. Lambdy jsou JavaScript s <code>id(x).state</code> a <code>ESP_LOGD</code>; <code>!secret</code> a <code>\${substituce}</code> fungují.</li><li>Piny: <code>D0–D8, A0</code> nebo <code>GPIO0–16</code>. Prvek na plátně musí být zapojený na stejný pin, jinak ESP čte prázdný vstup.</li></ul>
+<h4>Síť</h4><ul><li>Všechna zařízení musí být v jedné podsíti routeru. ESP získá IP z DHCP (od adresy v routeru) nebo ze <code>wifi.manual_ip</code>.</li><li>Počítač a Raspberry Pi mají terminál (<code>ping, curl, mosquitto_pub/sub</code>) a služby Gotify, MQTT broker a HTTP server. Správný token a IP v URL ověřuje simulace stejně jako skutečný server (401, 404, timeout, connection refused…).</li></ul>
+<h4>Prostředí</h4><ul><li>Každá místnost má teplotu, vlhkost a světlo. Topidlo ohřívá, ventilátor chladí, konvice zvlhčuje, žárovka svítí – a DHT11/LDR to změří. Panel „Prostředí“ umožňuje hodnoty měnit.</li></ul>`}),h('button',{class:'btn pri',onclick:closeModal},'Rozumím'));}
+function envPanel(){const p=$('#envp');if(!p.hidden){p.hidden=true;return;}p.hidden=false;const E=S.env;const bind=(R,k,min,max,step,unit,base)=>{const o=h('output',{},'');const i=h('input',{type:'range',min,max,step,value:R[base||k]});const upd=()=>{o.textContent=(+R[k]).toFixed(step<1?1:0)+unit;};i.addEventListener('input',()=>{R[base||k]=+i.value;if(k==='temp'||k==='hum')R[k]=+i.value;upd();save();});upd();p._live.push(()=>{if(document.activeElement!==i){i.value=R[k==='luxTotal'?'lux':k];}upd();});return h('div',{class:'erow'},h('span',{},{temp:'Teplota',hum:'Vlhkost',luxTotal:'Světlo'}[k]),i,o);};
+  p._live=[];p.replaceChildren(h('h3',{},'Prostředí',h('button',{class:'btn sm ghost',onclick:()=>{p.hidden=true;}},'✕')),
+    h('div',{class:'erow'},h('span',{},'Venku'),(()=>{const i=h('input',{type:'range',min:-25,max:38,step:1,value:E.outside}),o=h('output',{},E.outside+' °C');i.addEventListener('input',()=>{E.outside=+i.value;o.textContent=i.value+' °C';save();});return[i,o];})()),
+    h('div',{class:'lbl',style:'margin:6px 0'},h('span',{},'Lidé procházejí (PIR)'),tog(E.autoPeople,v=>{E.autoPeople=v;save();})),
+    ...ROOMS.map(r=>{const R=E.rooms[r];return h('div',{class:'room'},h('b',{},r),bind(R,'temp',0,40,.5,' °C'),bind(R,'hum',10,95,1,' %','humBase'),(()=>{const o=h('output',{},'');const i=h('input',{type:'range',min:0,max:1000,step:10,value:R.lux});i.addEventListener('input',()=>{R.lux=+i.value;save();});p._live.push(()=>{o.textContent=Math.round(R.luxTotal)+' lx';});return h('div',{class:'erow'},h('span',{},'Světlo'),i,o);})());}),
+    h('small',{style:'color:var(--dim)'},'Posuvník nastaví aktuální hodnotu; místnost se pak vyvíjí podle venku a spotřebičů.'));}
+function exportScene(){S.view=view;const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const u=URL.createObjectURL(b);const a=h('a',{href:u,download:'esp-home-lab.json'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);
+  const ta=h('textarea',{class:'inp mono',rows:10,readonly:true});ta.value=JSON.stringify(S);modal('Export scény',h('div',{style:'display:flex;flex-direction:column;gap:8px'},h('p',{style:'margin:0;color:var(--muted)'},'Pokud se soubor nestáhl (omezení náhledu), zkopíruj JSON níže a ulož ho ručně. Import přijímá soubor .json.'),ta,h('button',{class:'btn',onclick:()=>{ta.select();navigator.clipboard&&navigator.clipboard.writeText(ta.value).then(()=>toast('Zkopírováno'),()=>{});}},'Kopírovat')),h('button',{class:'btn',onclick:closeModal},'Zavřít'));}
+/* ---------- načtení scény ---------- */
+function loadScene(s){Object.values(FW).forEach(f=>f.stop());for(const k in FW)delete FW[k];for(const k in RT)delete RT[k];for(const k in NE)delete NE[k];nodesEl.replaceChildren();S=normalize(s);sel=null;
+  for(const n of S.nodes){if(n.type==='esp'&&n.props.yaml==null)n.props.yaml=yamlBlank(n.props.mac);mkNode(n);}view=S.view||view;applyView();drawWires();insp.hidden=true;
+  let d=0;for(const n of S.nodes.filter(x=>x.type==='esp')){const f=fwOf(n.id);setTimeout(()=>{if(n.props.power!==false)f.boot().then(()=>{f.deployed=n.props.yaml;});},d);d+=350;}
+  setTimeout(()=>S.nodes.forEach(n=>NE[n.id]&&NE[n.id].upd()),50);}
+/* ---------- smyčka ---------- */
+let lastT=performance.now(),uiAcc=0,slow=0,envAcc=0;
+function frame(now){let dt=Math.min(100,now-lastT);lastT=now;
+  if(sim.running){dt*=sim.speed;sim.t+=dt;sim.clock+=dt*(sim.speed>=1?1:1);
+    for(let i=0;i<sim.timers.length;){const t=sim.timers[i];if(t.at<=sim.t){sim.timers.splice(i,1);t.res();}else i++;}
+    envAcc+=dt;if(envAcc>=250){envStep(envAcc/1000);envAcc=0;}
+    for(const id in FW)FW[id].tick();}
+  uiAcc+=Math.min(100,now-(frame._p||now));frame._p=now;
+  if(uiAcc>=120){uiAcc=0;uiTick();}
+  drawPackets(now);requestAnimationFrame(frame);}
+function uiTick(){for(const id in NE)NE[id].upd();pumpInspector();
+  $('#clk').textContent=fmtClock(sim.clock);const w=totalWatts();$('#pw').textContent=(w>=1000?(w/1000).toFixed(2)+' kW':Math.round(w)+' W');
+  const esps=S.nodes.filter(n=>n.type==='esp');const on=esps.filter(n=>devUp(n)).length;$('#onl').textContent=on+'/'+esps.length;
+  const p=$('#envp');if(!p.hidden&&p._live)p._live.forEach(f=>f());
+  if(!$('#netlog').hidden){const tb=$('#nlb');const last=+tb.dataset.last||0;if(netlogSeq!==last){tb.dataset.last=netlogSeq;tb.replaceChildren(...netlog.slice(-120).reverse().map(x=>h('tr',{},h('td',{class:'m'},x.n),h('td',{class:'m'},fmtClock(x.t)),h('td',{},x.src),h('td',{},x.dst),h('td',{class:'m'},x.proto),h('td',{class:'m'},x.info),h('td',{class:'m '+(typeof x.status==='number'?(x.status<300?'s2':x.status<500?'s4':'s5'):(x.status==='ok'||x.status==='reply'?'s2':'sx'))},String(x.status)))));}}}
+/* ---------- init ---------- */
+buildPalette();
+$('#bRun').addEventListener('click',()=>{sim.running=!sim.running;$('#bRunT').textContent=sim.running?'Pauza':'Spustit';$('#bRunI').innerHTML=sim.running?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':'<path d="M7 4l13 8-13 8z"/>';$('#runDot').className='dot '+(sim.running?'ok':'warn');});
+$('#speed').addEventListener('change',e=>{sim.speed=+e.target.value;});
+$('#bEnv').addEventListener('click',envPanel);$('#bSec').addEventListener('click',secretsModal);$('#bHelp').addEventListener('click',helpModal);$('#bExp').addEventListener('click',exportScene);
+$('#bNet').addEventListener('click',()=>{$('#netlog').hidden=!$('#netlog').hidden;});$('#nlX').addEventListener('click',()=>{$('#netlog').hidden=true;});$('#nlClr').addEventListener('click',()=>{netlog.length=0;$('#nlb').replaceChildren();$('#nlb').dataset.last='';});
+$('#fImp').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const s=JSON.parse(rd.result);if(!s.nodes||!s.links)throw new Error('není scéna');loadScene(s);save();toast('Scéna načtena');}catch(x){toast('Import selhal',x.message,'err');}};rd.readAsText(f);e.target.value='';});
+$('#bReset').addEventListener('click',()=>{modal('Obnovit ukázkovou scénu?',h('p',{style:'margin:0'},'Aktuální scéna a všechny změny YAML se zahodí.'),[h('button',{class:'btn',onclick:closeModal},'Zrušit'),h('button',{class:'btn pri',onclick:()=>{closeModal();try{localStorage.removeItem('espLab.v1');}catch(e){}loadScene(defaultScene());fitView();toast('Ukázková scéna obnovena');}},'Obnovit')]);});
+$('#zIn').addEventListener('click',()=>zoomBy(1.2));$('#zOut').addEventListener('click',()=>zoomBy(1/1.2));$('#zFit').addEventListener('click',fitView);
+(function start(){let s=null;try{const r=localStorage.getItem('espLab.v1');if(r)s=JSON.parse(r);if(s&&(!s.nodes||s.v!==1))s=null;}catch(e){s=null;}
+  const fresh=!s;loadScene(s||defaultScene());if(fresh)setTimeout(fitView,30);
+  requestAnimationFrame(t=>{lastT=t;frame(t);});
+  if(fresh)setTimeout(()=>toast('Vítej v ESP Home Lab','Klikni na uzel „Zvonek“, stiskni tlačítko a sleduj Gotify na počítači.'),900);})();
+window.__sim={S:()=>S,FW,RT,sim,N,compileConfig};
+</script>
+
+</body></html>
