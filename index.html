@@ -472,7 +472,7 @@ const ACT_PLAIN=['delay','lambda','logger.log','if','wait_until','repeat'];
 const COND_OK=['lambda','binary_sensor.is_on','binary_sensor.is_off','switch.is_on','switch.is_off','light.is_on','light.is_off','wifi.connected','mqtt.connected','and','or','not','sensor.in_range'];
 const LAMBDA_CACHE=new Map();
 function lambdaFn(code){let f=LAMBDA_CACHE.get(code);if(f)return f;
-  const src=code.replace(/\b(?:float|double|int|bool|auto|uint8_t|uint16_t|uint32_t|int32_t|int64_t|size_t|std::string|String)\s+([A-Za-z_]\w*)\s*(?==|;)/g,'let $1 ').replace(/(\d)f\b/g,'$1').replace(/\bisnan\(/g,'Number.isNaN(').replace(/\bstatic\s+/g,'').replace(/->/g,'.');
+  const src=code.replace(/\b(?:float|double|int|bool|auto|uint8_t|uint16_t|uint32_t|int32_t|int64_t|size_t|std::string|String)\s+([A-Za-z_]\w*)\s*(?==|;)/g,'let $1 ').replace(/(\d)f\b/g,'$1').replace(/\bisnan\(/g,'Number.isNaN(').replace(/\bstatic\s+/g,'').replace(/->/g,'.').replace(/\bid\(\s*([A-Za-z_]\w*)\s*\)/g,'id("$1")');
   f=new Function('id','x','ESP_LOGD','ESP_LOGI','ESP_LOGW','ESP_LOGE','ESP_LOGV','ESP_LOGC','millis','root','NAN','with(Math){\n'+src+'\n}');LAMBDA_CACHE.set(code,f);return f;}
 function compileConfig(node){
   const yaml=node.props.yaml||'';const probs=[];const P=(level,msg,needle)=>probs.push({level,msg,line:lineOf(yaml,needle)||1});
