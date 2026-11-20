@@ -845,8 +845,25 @@ const ico=t=>'<svg viewBox="0 0 24 24">'+(ICONS[t]||ICONS.esp)+'</svg>';
 const PI_SVG='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 170"><rect width="260" height="170" fill="#0f1115"/><rect x="30" y="22" width="200" height="126" rx="9" fill="#1f7a46" stroke="#3fbf79" stroke-width="2"/><g fill="#0d0e12"><circle cx="42" cy="34" r="4"/><circle cx="218" cy="34" r="4"/><circle cx="42" cy="136" r="4"/><circle cx="218" cy="136" r="4"/></g><rect x="40" y="18" width="150" height="14" rx="2" fill="#16181d"/><g fill="#d3a84a"><rect x="44" y="20" width="2.2" height="10"/><rect x="52" y="20" width="2.2" height="10"/><rect x="60" y="20" width="2.2" height="10"/><rect x="68" y="20" width="2.2" height="10"/><rect x="76" y="20" width="2.2" height="10"/><rect x="84" y="20" width="2.2" height="10"/><rect x="92" y="20" width="2.2" height="10"/><rect x="100" y="20" width="2.2" height="10"/><rect x="108" y="20" width="2.2" height="10"/><rect x="116" y="20" width="2.2" height="10"/><rect x="124" y="20" width="2.2" height="10"/><rect x="132" y="20" width="2.2" height="10"/><rect x="140" y="20" width="2.2" height="10"/><rect x="148" y="20" width="2.2" height="10"/><rect x="156" y="20" width="2.2" height="10"/><rect x="164" y="20" width="2.2" height="10"/></g><rect x="92" y="62" width="48" height="48" rx="4" fill="#b9bec8" stroke="#8c93a1"/><rect x="152" y="70" width="26" height="26" rx="3" fill="#20242c" stroke="#3a4050"/><rect x="196" y="58" width="34" height="30" fill="#9aa3b2" stroke="#6d7585"/><rect x="196" y="94" width="34" height="30" fill="#9aa3b2" stroke="#6d7585"/><rect x="40" y="106" width="30" height="36" fill="#9aa3b2" stroke="#6d7585"/><rect x="30" y="60" width="14" height="22" fill="#2b2f3a"/><text x="116" y="92" font-family="Arial,sans-serif" font-size="8" fill="#4a5060" text-anchor="middle">SBC</text><text x="130" y="163" font-family="Arial,sans-serif" font-size="9" fill="#8d93a3" text-anchor="middle">foto 260×170 px – klikni a nahraj vlastní</text></svg>');
 function resizePhoto(file,cb){const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const W=520,H=340,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');const k=Math.max(W/im.width,H/im.height);const w=im.width*k,hh=im.height*k;x.drawImage(im,(W-w)/2,(H-hh)/2,w,hh);cb(c.toDataURL('image/jpeg',.85));};im.onerror=()=>toast('Obrázek nelze načíst','Zkus jiný soubor (PNG, JPG).','err');im.src=rd.result;};rd.readAsDataURL(file);}
 const ESP_SVG='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 272 272"><defs><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e4e7ec"/><stop offset=".5" stop-color="#b9bec8"/><stop offset="1" stop-color="#dfe2e8"/></linearGradient></defs><rect x="62" y="14" width="148" height="244" rx="7" fill="#1b1e25" stroke="#303644" stroke-width="2"/><path d="M84 88V38h16v40h16V38h16v40h16V38h16v40h16V38h14" stroke="#d3a84a" stroke-width="5" fill="none" stroke-linejoin="round"/><rect x="76" y="98" width="120" height="110" rx="4" fill="url(#m)" stroke="#8c93a1"/><text x="136" y="148" font-family="Arial,sans-serif" font-weight="700" font-size="19" fill="#2a2f3a" text-anchor="middle">ESP-12F</text><text x="136" y="168" font-family="Arial,sans-serif" font-size="10" fill="#4a5060" text-anchor="middle">AI-THINKER</text><rect x="100" y="180" width="72" height="14" rx="2" fill="none" stroke="#6b7282" stroke-width="1"/><g fill="#d3a84a"><rect x="55" y="108" width="11" height="8"/><rect x="55" y="125" width="11" height="8"/><rect x="55" y="142" width="11" height="8"/><rect x="55" y="159" width="11" height="8"/><rect x="55" y="176" width="11" height="8"/><rect x="55" y="193" width="11" height="8"/><rect x="55" y="210" width="11" height="8"/><rect x="55" y="227" width="11" height="8"/><rect x="206" y="108" width="11" height="8"/><rect x="206" y="125" width="11" height="8"/><rect x="206" y="142" width="11" height="8"/><rect x="206" y="159" width="11" height="8"/><rect x="206" y="176" width="11" height="8"/><rect x="206" y="193" width="11" height="8"/><rect x="206" y="210" width="11" height="8"/><rect x="206" y="227" width="11" height="8"/><rect x="88" y="251" width="8" height="11"/><rect x="108" y="251" width="8" height="11"/><rect x="128" y="251" width="8" height="11"/><rect x="148" y="251" width="8" height="11"/><rect x="168" y="251" width="8" height="11"/><rect x="188" y="251" width="8" height="11"/></g></svg>');
-let ESP_IMG="/esp12f.png";try{const i=localStorage.getItem('espLab.img');if(i)ESP_IMG=i;}catch(e){}
-function setEspImg(u){ESP_IMG=u||ESP_SVG;$$('esp12f.png').forEach(i=>i.src=ESP_IMG);try{u?localStorage.setItem('espLab.img',u):localStorage.removeItem('espLab.img');}catch(e){}}
+const ESP_DEFAULT = '/esp12f.png';
+
+let ESP_IMG = ESP_DEFAULT;
+
+try {
+  const i = localStorage.getItem('espLab.img');
+  if (i) ESP_IMG = i;
+} catch(e) {}
+function setEspImg(u) {
+  ESP_IMG = u || ESP_DEFAULT;
+
+  $$('.espimg').forEach(i => i.src = ESP_IMG);
+
+  try {
+    u
+      ? localStorage.setItem('espLab.img', u)
+      : localStorage.removeItem('espLab.img');
+  } catch(e) {}
+}
 const YAML_USER=`esphome:
   name: esphome-web-0bf6a0
   friendly_name: ESPHome Web 0bf6a0
