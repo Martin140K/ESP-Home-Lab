@@ -1487,7 +1487,7 @@ function pumpInspector(){const b=insp._body;if(b&&b._pump&&!insp.hidden)b._pump(
 /* ================= Raspberry Pi: foto, dashboard, automatizace, grafy, příkazy ================= */
 function photoSec(n){const P=n.props;const img=h('img',{src:P.photo||PI_SVG,alt:'',style:'width:130px;height:85px;object-fit:cover;border-radius:7px;border:1px solid var(--line)'});
   const f=h('input',{type:'file',accept:'image/*',hidden:true});f.addEventListener('change',e=>{const fl=e.target.files[0];if(!fl)return;resizePhoto(fl,u=>{P.photo=u;img.src=u;NE[n.id].upd();save();});e.target.value='';});
-  return h('div',{class:'sec'},h('h5',{},'Fotka zařízení (260×170 px)'),h('div',{class:'ctl'},img,h('button',{class:'btn',onclick:()=>f.click()},'Nahrát fotku'),h('button',{class:'btn ghost',onclick:()=>{P.photo=null;img.src=PI_SVG;NE[n.id].upd();save();}},'Odebrat'),f),
+  return h('div',{class:'sec'},h('h5',{},'Fotka zařízení (260×170 px)'),h('div',{class:'ctl'},img,h('button',{class:'btn',onclick:()=>f.click()},'Nahrát fotku'),h('button',{class:'btn ghost',onclick:()=>{P.photo=null;img.src="rpi.png";NE[n.id].upd();save();}},'Odebrat'),f),
     h('small',{style:'color:var(--dim)'},'Obrázek se ořízne na poměr 260×170 a uloží do scény (je součástí exportu). Stejně funguje klik na fotku přímo na kartě.'));}
 function dashView(n){const w=h('div',{class:'ib'});const holder=h('div',{style:'display:flex;flex-direction:column;gap:12px'});
   w.append(h('div',{class:'note'},h('div',{},h('b',{},'Domácí dashboard'),h('p',{},'Entity se objeví samy z MQTT zpráv ESP (sekce mqtt: v jejich YAML). Přepínače posílají příkaz zpět přes broker.'))),holder);
