@@ -190,7 +190,7 @@ table.t td.m,.mono{font-family:var(--mono);font-size:11.5px}
  <header id="top">
   <div class="logo"><i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.8a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/></svg></i>ESP Home Lab</div>
   <button class="btn pri" id="bRun" title="Spustit / pozastavit simulaci"><svg viewBox="0 0 24 24" id="bRunI"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><span id="bRunT">Pauza</span></button>
-  <select class="sel" id="speed" aria-label="Rychlost simulace"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select>
+  <select class="sel" id="speed" aria-label="Rychlost simulace"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option><option value="60">60×</option></select>
   <span class="chip" title="Simulovaný čas"><span class="dot ok" id="runDot"></span><b id="clk">11:45:00</b></span>
   <span class="chip" title="Okamžitý příkon spotřebičů">⚡ <b id="pw">0 W</b></span>
   <span class="chip" id="chOnline" title="ESP online">ESP online <b id="onl">0/0</b></span>
@@ -319,9 +319,9 @@ function pinSpec(v){
   if(g===undefined)r.err='Neplatný pin „'+(typeof n==='object'?JSON.stringify(n):n)+'“';
   else if(g!=='A0'&&!VALID_G.includes(g))r.err=(g>=6&&g<=11)?'GPIO'+g+' je připojen k flash paměti a nelze ho použít':'GPIO'+g+' neexistuje na ESP8266';
   return r;}
-const ROOMS=['Obývák','Kuchyň','Ložnice','Dílna'];
+const ROOMS=['Obývák','Kuchyň','Ložnice','Dílna','Venku'];
 const TYPES={
-  router:{label:'Wi‑Fi router',cat:'net',w:224},esp:{label:'ESP-12F',cat:'mcu',w:288},pc:{label:'Počítač',cat:'net',w:224},rpi:{label:'Raspberry Pi',cat:'net',w:224},
+  router:{label:'Wi‑Fi router',cat:'net',w:224},esp:{label:'ESP-12F',cat:'mcu',w:288},pc:{label:'Počítač',cat:'net',w:224},rpi:{label:'Raspberry Pi',cat:'net',w:284},
   dht11:{label:'DHT11',cat:'sensor',w:200,prefer:['D2','D3','D1']},pir:{label:'PIR HC-SR501',cat:'sensor',w:200,prefer:['D6','D7','D5']},
   button:{label:'Tlačítko',cat:'sensor',w:200,prefer:['D1','D2','D5']},door:{label:'Dveřní kontakt',cat:'sensor',w:200,prefer:['D7','D6','D2']},ldr:{label:'Fotorezistor (LDR)',cat:'sensor',w:200,prefer:['A0']},
   led:{label:'LED',cat:'out',w:200,prefer:['D5','D6','D7','D8','D0']},relay:{label:'Relé modul',cat:'out',w:200,prefer:['D7','D6','D5','D8','D0']},buzzer:{label:'Bzučák',cat:'out',w:200,prefer:['D8','D0','D5']},
@@ -344,12 +344,13 @@ function readPin(espId,g,pullup){
   for(const n of S.nodes){if(n.props.parent!==espId||gOf(n)!==g)continue;const r=rt(n.id);
     if(n.type==='pir')return r.motion?1:0;
     if(n.type==='button'||n.type==='door'){const act=n.type==='button'?!!r.pressed:!r.open;return n.props.wiring==='gnd'?(act?0:(pullup?1:0)):(act?1:0);}}
+  const en=N(espId);if(en&&en.props.boardBtn&&D2G[en.props.boardBtn]===g)return rt(espId).boardPressed?0:1;
   return pullup?1:0;}
 function envOf(espId){const n=N(espId);return S.env.rooms[(n&&n.props.room)||ROOMS[0]]||S.env.rooms[ROOMS[0]];}
 function readDht(espId,g){const n=S.nodes.find(x=>x.type==='dht11'&&x.props.parent===espId&&gOf(x)===g);if(!n)return null;
   const e=envOf(espId);const q=v=>Math.round(v+rnd(-.45,.45));return{t:clamp(q(e.temp),0,50),h:clamp(q(e.hum),20,90)};}
 function readAdc(espId){const n=S.nodes.find(x=>x.type==='ldr'&&x.props.parent===espId&&gOf(x)==='A0');if(!n)return null;
-  const e=envOf(espId);return clamp(e.luxTotal/1000+rnd(-.008,.008),0,1);}
+  const e=envOf(espId);return clamp(Math.log10(1+e.luxTotal)/4.5+rnd(-.006,.006),0,1);}
 /* ---------- prostředí ---------- */
 function envStep(dt){ // dt v sekundách (sim)
   const E=S.env;for(const r of ROOMS){const R=E.rooms[r];R.heat=0;R.humAdd=0;R.luxAdd=0;}
@@ -358,14 +359,23 @@ function envStep(dt){ // dt v sekundách (sim)
     else if(n.type==='fan'){R.heat-=0.004;R.humAdd-=0.02;}
     else if(n.type==='kettle'){R.heat+=0.004;R.humAdd+=0.08;}
     else if(n.type==='lamp')R.luxAdd+=300;}
+  const hd=new Date(sim.clock);const hh=hd.getHours()+hd.getMinutes()/60;const sun=Math.max(0,Math.sin(Math.PI*(hh-7)/9));
   for(const r of ROOMS){const R=E.rooms[r];
+    if(r==='Venku'){const cyc=E.cycle!==false;const sw=cyc?Math.sin(Math.PI*(hh-9)/12):0;const cl=E.cloud??.35;
+      R.temp=E.outside+3.5*sw;R.hum=clamp((E.outsideHum??72)-(cyc?10*sw:0),10,100);R.lux=(cyc?sun:.5)*18000*(1-.75*cl);R.luxTotal=R.lux+R.luxAdd;continue;}
     R.temp+=((E.outside-R.temp)*0.0004+R.heat)*dt;R.temp=clamp(R.temp,-20,45);
     R.hum+=((R.humBase-R.hum)*0.002+R.humAdd)*dt;R.hum=clamp(R.hum,8,98);
     R.luxTotal=R.lux+R.luxAdd;}
   if(E.autoPeople){for(const n of S.nodes){if(n.type!=='pir'||!n.props.parent)continue;const r=rt(n.id);
     if(r.motionUntil&&sim.t>r.motionUntil){r.motion=false;r.motionUntil=0;}
     if(!r.motion&&Math.random()<0.006*dt*(n.props.auto===false?0:1)&&n.props.auto!==false){r.motion=true;r.motionUntil=sim.t+rnd(4000,14000);}}}
-  for(const n of S.nodes){if(n.type==='pir'){const r=rt(n.id);if(r.motion&&r.motionUntil&&sim.t>r.motionUntil){r.motion=false;r.motionUntil=0;}}}}
+  for(const n of S.nodes){if(n.type==='pir'){const r=rt(n.id);if(r.motion&&r.motionUntil&&sim.t>r.motionUntil){r.motion=false;r.motionUntil=0;}}}
+  rpiStep(dt);}
+function rpiStep(dt){for(const n of S.nodes){if(n.type!=='rpi')continue;const R=rt(n.id);const B=BR(n.id);const S_=R.sys||(R.sys={cpu:4,temp:44,ram:20,lastCnt:B.cnt});
+  if(!devUp(n)){S_.cpu=0;S_.temp=Math.max(25,S_.temp-dt*.5);S_.lastCnt=B.cnt;return;}
+  const sv=n.props.services||{};const svc=['gotify','mqtt','echo'].filter(k=>sv[k]&&sv[k].on).length;const rate=(B.cnt-S_.lastCnt)/Math.max(.05,dt);S_.lastCnt=B.cnt;
+  const load=3+svc*2.5+Math.min(40,rate*6)+rnd(-.8,.8);S_.cpu=clamp(S_.cpu*.8+load*.2,1,100);
+  S_.temp+=((42+S_.cpu*.28)-S_.temp)*.05*Math.min(1,dt*4)+rnd(-.04,.04);S_.ram=clamp(18+svc*6+B.clients.size*1.5+B.msgs.length/300*2,10,95);}}
 function totalWatts(){let w=0;for(const n of S.nodes){if(isApp(n)&&appOn(n))w+=n.props.watts||TYPES[n.type].watts;else if(n.type==='esp'&&FW[n.id]&&FW[n.id].running)w+=0.8;}return w;}
 /* ---------- simulační hodiny ---------- */
 const sim={running:true,speed:1,t:0,timers:[],clock:new Date(2026,10,17,11,45,0).getTime(),
@@ -446,12 +456,22 @@ function gotifyHandler(node,r){const sv=node.props.services.gotify;const R=rt(no
 function echoHandler(node,r){const R=rt(node.id);R.echo=R.echo||[];R.echo.unshift({t:sim.clock,method:r.method,path:r.path+r.qs,from:r.srcName,body:r.body});if(R.echo.length>60)R.echo.pop();
   return jres(200,{ok:true,method:r.method,path:r.path,query:r.query,received:r.body.length+' B'});}
 /* ---------- MQTT broker ---------- */
-const BR=id=>{const R=rt(id);return R.broker||(R.broker={clients:new Map(),retained:new Map(),msgs:[]});};
+const BR=id=>{const R=rt(id);return R.broker||(R.broker={clients:new Map(),retained:new Map(),msgs:[],last:new Map(),hist:{},cnt:0});};
 function topicMatch(f,t){const a=f.split('/'),b=t.split('/');for(let i=0;i<a.length;i++){if(a[i]==='#')return true;if(i>=b.length)return false;if(a[i]!=='+'&&a[i]!==b[i])return false;}return a.length===b.length;}
 function brokerPublish(bid,topic,payload,o){o=o||{};const b=BR(bid);payload=String(payload);
   b.msgs.push({t:sim.clock,topic,payload,retain:!!o.retain,from:o.from||'?'});if(b.msgs.length>300)b.msgs.shift();
+  b.cnt++;b.last.set(topic,{p:payload,t:sim.clock});
+  if(/^\s*-?\d+(\.\d+)?\s*$/.test(payload)&&(b.hist[topic]||Object.keys(b.hist).length<120)){const a=b.hist[topic]||(b.hist[topic]=[]);a.push({t:sim.clock,v:parseFloat(payload)});if(a.length>1500)a.shift();}
   if(o.retain){if(payload==='')b.retained.delete(topic);else b.retained.set(topic,payload);}
-  for(const c of b.clients.values())if(c.subs.some(f=>topicMatch(f,topic)))sim.sleep(4).then(()=>c.onMessage(topic,payload));}
+  for(const c of b.clients.values())if(c.subs.some(f=>topicMatch(f,topic)))sim.sleep(4).then(()=>c.onMessage(topic,payload));
+  if(o.from!=='pravidlo')ruleHook(bid,topic,payload);}
+function ruleHook(bid,topic,payload){const node=N(bid);if(!node||!node.props.rules||!node.props.rules.length||!devUp(node))return;const num=parseFloat(payload);
+  for(const r of node.props.rules){if(!r.on||!r.topic||!topicMatch(r.topic,topic))continue;const rv=parseFloat(r.val);const both=isFinite(num)&&isFinite(rv);let ok=false;
+    switch(r.op){case'==':ok=both?num===rv:payload===String(r.val);break;case'!=':ok=both?num!==rv:payload!==String(r.val);break;case'>':ok=both&&num>rv;break;case'<':ok=both&&num<rv;break;case'contains':ok=payload.includes(String(r.val));break;case'any':ok=true;break;}
+    if(!ok)continue;if(r._t!==undefined&&sim.t-r._t<(+r.cool||2)*1000)continue;r._t=sim.t;r.count=(r.count||0)+1;r.last=sim.clock;
+    const fill=s=>String(s==null?'':s).replace(/\{\{value\}\}/g,payload).replace(/\{\{topic\}\}/g,topic);
+    if(r.act==='mqtt'){if(r.target)sim.sleep(15).then(()=>brokerPublish(bid,fill(r.target),fill(r.payload),{from:'pravidlo'}));}
+    else if(r.target){netRequest(node,{method:r.method||'POST',url:fill(r.target),headers:{'Content-Type':'application/json'},body:fill(r.payload),timeout:4000}).then(x=>{r.lastRes=x.ok?'HTTP '+x.status:x.err;});}}}
 function brokerSubscribe(bid,client,filter){const b=BR(bid);if(!client.subs.includes(filter))client.subs.push(filter);
   for(const[t,p]of b.retained)if(topicMatch(filter,t))sim.sleep(4).then(()=>client.onMessage(t,p));}
 function brokerConnect(bid,client){BR(bid).clients.set(client.id,client);}
@@ -466,8 +486,8 @@ const Lk=v=>typeof v==='string'?v:Lx(v);
 function triggersOf(v){if(v==null)return[];if(Array.isArray(v)){if(v.length&&v.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&'then' in x))return v.map(x=>({c:x,then:asList(x.then)}));return[{c:{},then:v}];}
   if(typeof v==='object'){if('then' in v)return[{c:v,then:asList(v.then)}];return[{c:{},then:[v]}];}return[];}
 function walkActs(list,fn){asList(list).forEach(a=>{if(!a||typeof a!=='object')return;fn(a);if(a.if&&typeof a.if==='object'){walkActs(a.if.then,fn);walkActs(a.if.else,fn);}if(a.repeat&&typeof a.repeat==='object')walkActs(a.repeat.then,fn);});}
-const ACT_REQ={'http_request.get':'http_request','http_request.post':'http_request','http_request.put':'http_request','http_request.patch':'http_request','http_request.delete':'http_request','mqtt.publish':'mqtt'};
-const ACT_ID={'switch.turn_on':'switch','switch.turn_off':'switch','switch.toggle':'switch','light.turn_on':'light','light.turn_off':'light','light.toggle':'light','output.turn_on':'output','output.turn_off':'output','output.set_level':'output','script.execute':'script','component.update':'*'};
+const ACT_REQ={'http_request.get':'http_request','http_request.post':'http_request','http_request.put':'http_request','http_request.patch':'http_request','http_request.delete':'http_request','mqtt.publish':'mqtt','mqtt.publish_json':'mqtt'};
+const ACT_ID={'switch.turn_on':'switch','switch.turn_off':'switch','switch.toggle':'switch','light.turn_on':'light','light.turn_off':'light','light.toggle':'light','output.turn_on':'output','output.turn_off':'output','output.set_level':'output','script.execute':'script','component.update':'*','button.press':'button'};
 const ACT_PLAIN=['delay','lambda','logger.log','if','wait_until','repeat'];
 const COND_OK=['lambda','binary_sensor.is_on','binary_sensor.is_off','switch.is_on','switch.is_off','light.is_on','light.is_off','wifi.connected','mqtt.connected','and','or','not','sensor.in_range'];
 const LAMBDA_CACHE=new Map();
@@ -480,7 +500,7 @@ function compileConfig(node){
   if(!doc||typeof doc!=='object'||Array.isArray(doc))return{cfg:null,plan:null,probs:[{level:'error',msg:'Konfigurace musí být YAML objekt (klíč: hodnota)',line:1}]};
   const rr=resolveCfg(doc,S.secrets);rr.errs.forEach(m=>P('error',m,m.includes('Secret')?'!secret':'${'));const cfg=rr.cfg;
   const plan={ents:[],groups:[],intervals:[],scripts:{}};const ids=new Map();const pinUse=new Map();
-  const KNOWN=['esphome','esp8266','wifi','logger','api','ota','web_server','mqtt','http_request','sensor','binary_sensor','switch','light','output','interval','script','time','status_led','substitutions','captive_portal','mdns'];
+  const KNOWN=['esphome','esp8266','wifi','logger','api','ota','web_server','mqtt','http_request','sensor','binary_sensor','switch','light','output','interval','script','time','status_led','substitutions','captive_portal','mdns','text_sensor','button','safe_mode','improv_serial','debug'];
   for(const k in cfg)if(!KNOWN.includes(k))P('warn','Komponenta „'+k+'“ není v simulátoru podporována (ignoruje se).',new RegExp('^'+k+':'));
   const es=cfg.esphome;
   if(!es||typeof es!=='object')P('error','Chybí sekce esphome: s položkou name:','esphome');
@@ -496,7 +516,7 @@ function compileConfig(node){
   if(cfg.mqtt&&!cfg.mqtt.broker)P('error','mqtt: chybí „broker“',/^mqtt:/);
   if(cfg.logger&&cfg.logger.level&&!(String(cfg.logger.level).toUpperCase() in LVN))P('error','Neplatná úroveň logger.level: '+cfg.logger.level,'level:');
   const usePin=(spec,what,needle)=>{if(spec.err){P('error',what+': '+spec.err,needle);return;}if(pinUse.has(spec.g))P('error','Pin '+gname(spec.g)+' používá víckrát ('+pinUse.get(spec.g)+' a '+what+')',needle);else pinUse.set(spec.g,what);
-    if(spec.g!==2&&!S.nodes.some(n=>n.props.parent===node.id&&gOf(n)===spec.g))P('warn',what+': na pinu '+gname(spec.g)+' není v simulaci nic připojeno',needle);};
+    if(spec.g!==2&&!(node.props.boardBtn&&D2G[node.props.boardBtn]===spec.g)&&!S.nodes.some(n=>n.props.parent===node.id&&gOf(n)===spec.g))P('warn',what+': na pinu '+gname(spec.g)+' není v simulaci nic připojeno',needle);};
   const mk=(kind,o,extra)=>{const name=typeof o.name==='string'?o.name:null,id=typeof o.id==='string'?o.id:null;
     if(!name&&!id){P('error','Položka „'+kind+'“ musí mít „name“ nebo „id“',extra&&extra.platform?new RegExp('platform:\\s*'+extra.platform):kind);return null;}
     const e=Object.assign({kind,o,name,id:id||slug(name),oid:name?slug(name):id,hasId:!!id},extra);if(id){if(ids.has(id))P('error','Duplicitní id „'+id+'“','id: '+id);else ids.set(id,e);}plan.ents.push(e);return e;};
@@ -529,7 +549,15 @@ function compileConfig(node){
     else P('error','switch: platforma „'+pf+'“ není podporována (gpio, output, template, restart)',ndl);});
   asList(cfg.light).forEach(s=>{if(!s||typeof s!=='object')return;const pf=s.platform;const ndl=new RegExp('platform:\\s*'+pf);
     if(pf==='monochromatic'||pf==='binary'){if(!s.output||!outs[s.output])P('error','light.output: output „'+s.output+'“ neexistuje (definuj ho v sekci output: s id)',ndl);mk('light',s,{platform:pf});}
-    else P('error','light: platforma „'+pf+'“ není podporována (monochromatic, binary)',ndl);});
+    else if(pf==='status_led'){if(s.pin===undefined)P('error','light.status_led: chybí „pin“',ndl);else{const pin=pinSpec(s.pin);usePin(pin,'light '+(s.name||s.id||''),ndl);mk('light',s,{platform:'status_led',pin});}}
+    else P('error','light: platforma „'+pf+'“ není podporována (monochromatic, binary, status_led)',ndl);});
+  asList(cfg.text_sensor).forEach(s=>{if(!s||typeof s!=='object')return;const pf=s.platform;const ndl=new RegExp('platform:\\s*'+pf);
+    if(pf==='wifi_info'){let any=false;for(const k of['ip_address','ssid','mac_address','bssid','dns_address'])if(s[k]&&typeof s[k]==='object'){any=true;mk('text_sensor',s[k],{platform:'wifi_info',what:k});}if(!any)P('error','wifi_info: uveď alespoň ip_address:, ssid: nebo mac_address:',ndl);}
+    else if(pf==='version')mk('text_sensor',s,{platform:'version'});
+    else if(pf==='template')mk('text_sensor',s,{platform:'template',iv:s.update_interval?parseDuration(s.update_interval,60000):60000});
+    else P('error','text_sensor: platforma „'+pf+'“ není podporována (wifi_info, version, template)',ndl);});
+  asList(cfg.button).forEach(s=>{if(!s||typeof s!=='object')return;const pf=s.platform;const ndl=new RegExp('platform:\\s*'+pf);
+    if(pf==='restart'||pf==='template')mk('button',s,{platform:pf});else P('error','button: platforma „'+pf+'“ není podporována (restart, template)',ndl);});
   asList(cfg.interval).forEach(s=>{if(!s||typeof s!=='object')return;if(!s.interval)P('error','interval: chybí „interval“',/^interval:/);else plan.intervals.push({iv:parseDuration(s.interval,1000),then:asList(s.then)});});
   asList(cfg.script).forEach(s=>{if(!s||typeof s!=='object')return;if(!s.id)P('error','script musí mít „id“','script:');else{ids.set(s.id,{kind:'script'});plan.scripts[s.id]={then:asList(s.then),mode:s.mode||'single'};}});
   if(cfg.status_led){const pin=pinSpec(cfg.status_led.pin);if(pin.err)P('error','status_led: '+pin.err,'status_led');else plan.status_led=pin;}
@@ -544,7 +572,7 @@ function compileConfig(node){
       else if(k==='if'){checkCond(a.if&&a.if.condition);}
       else if(k==='wait_until'){checkCond(a.wait_until&&(a.wait_until.condition||a.wait_until));}
       else if(!ACT_PLAIN.includes(k)&&k!=='then')P('warn','Akce „'+k+'“ není simulována (přeskočí se)',k);}});
-  const onKeys={sensor:['on_value','on_value_range','on_raw_value'],binary_sensor:['on_press','on_release','on_state','on_click'],switch:['on_turn_on','on_turn_off','on_state'],light:['on_turn_on','on_turn_off','on_state']};
+  const onKeys={text_sensor:['on_value'],button:['on_press'],sensor:['on_value','on_value_range','on_raw_value'],binary_sensor:['on_press','on_release','on_state','on_click','on_double_click'],switch:['on_turn_on','on_turn_off','on_state'],light:['on_turn_on','on_turn_off','on_state']};
   plan.ents.forEach(e=>{const o=e.o;for(const k in o){if(/^on_/.test(k)){if(!(onKeys[e.kind]||[]).includes(k)){P('warn','Trigger „'+k+'“ není simulován',k);continue;}triggersOf(o[k]).forEach(t=>checkActs(t.then));}}
     if(o.turn_on_action)checkActs(o.turn_on_action);if(o.turn_off_action)checkActs(o.turn_off_action);});
   plan.intervals.forEach(i=>checkActs(i.then));Object.values(plan.scripts).forEach(s=>checkActs(s.then));
@@ -554,7 +582,7 @@ function compileConfig(node){
 /* ---------- entita ---------- */
 class Ent{
   constructor(fw,p){this.fw=fw;this.p=p;this.kind=p.kind;this.name=p.name;this.id=p.id;this.oid=p.oid;this.has=false;this.on=false;this.bright=1;this.pend=null;this.filt=(asList(p.o.filters)).map(f=>({f,buf:[],n:0,v:null}));
-    this._s=this.kind==='sensor'?NaN:false;this.unit=p.unit||(p.o.unit_of_measurement||'');this.acc=p.o.accuracy_decimals??p.acc??1;this.rangeState={};this.pressAt=0;}
+    this._s=this.kind==='sensor'?NaN:this.kind==='text_sensor'?'':false;this.unit=p.unit||(p.o.unit_of_measurement||'');this.acc=p.o.accuracy_decimals??p.acc??1;this.rangeState={};this.pressAt=0;}
   get state(){return this.kind==='light'?this.on:this._s;}
   has_state(){return this.has;}
   get current_values(){const s=this;return{is_on:()=>s.on,get_brightness:()=>s.bright};}
@@ -563,7 +591,7 @@ class Ent{
   turn_on(){this.fw.cmd(this,'turn_on');}turn_off(){this.fw.cmd(this,'turn_off');}toggle(){this.fw.cmd(this,'toggle');}
   set_level(v){this.fw.cmd(this,'set_level',v);}
   make_call(){const s=this,c={_st:null,_br:null};c.set_state=v=>{c._st=!!v;return c;};c.set_brightness=v=>{c._br=v;return c;};c.turn_on=()=>{c._st=true;return c;};c.turn_off=()=>{c._st=false;return c;};c.perform=()=>{s.fw.applyLight(s,c._st,c._br);};return c;}
-  fmt(){if(this.kind==='sensor')return Number.isNaN(this._s)?'—':Number(this._s).toFixed(this.acc);if(this.kind==='light')return this.on?'ON':'OFF';return this._s?'ON':'OFF';}
+  fmt(){if(this.kind==='text_sensor')return this._s===''?'—':String(this._s);if(this.kind==='button')return '—';if(this.kind==='sensor')return Number.isNaN(this._s)?'—':Number(this._s).toFixed(this.acc);if(this.kind==='light')return this.on?'ON':'OFF';return this._s?'ON':'OFF';}
 }
 /* ---------- firmware ---------- */
 class Firmware{
@@ -593,16 +621,20 @@ class Firmware{
         if(p.platform==='gpio'&&p.pin&&p.pin.inv)this.pinWrite(p.pin.g,1);this.setSwitch(e,rm==='ALWAYS_ON'||rm==='RESTORE_DEFAULT_ON',true);}
       if(e.kind==='light'){this.log('C','light',"Light '"+e.name+"'");this.applyLight(e,String(p.o.restore_mode||'').toUpperCase()==='ALWAYS_ON',null,true);}
       if(e.kind==='binary_sensor'){this.log('C','binary_sensor',"Binary Sensor '"+e.name+"'"+(p.pin?' Pin: '+gname(p.pin.g):''));if(p.platform==='gpio')this.binPolls.push(e);}
-      if(e.kind==='sensor')this.log('C','sensor',"Sensor '"+e.name+"' ("+e.p.platform+')');}
+      if(e.kind==='sensor')this.log('C','sensor',"Sensor '"+e.name+"' ("+e.p.platform+')');
+      if(e.kind==='text_sensor')this.log('C','text_sensor',"Text Sensor '"+e.name+"' ("+e.p.platform+')');
+      if(e.kind==='button')this.log('C','button',"Button '"+e.name+"'");}
     for(const g of plan.groups)this.log('C','dht','DHT Sensor: Pin: '+gname(g.pin.g)+'  Model: '+String(g.pin&&1&&'DHT11'));}
   startTasks(){const plan=this.plan;const add=(every,fn,first)=>this.tasks.push({next:sim.t+first,every:Math.max(10,every),fn});
     for(const g of plan.groups)if(g.iv)add(g.iv,()=>this.readDhtGroup(g),1200);
     for(const e of this.ents.values()){const p=e.p;
       if(e.kind==='sensor'&&p.platform!=='dht'){const f=()=>this.pollSensor(e);if(p.iv)add(p.iv,f,p.platform==='uptime'?1000:1500);}
       if(e.kind==='binary_sensor'&&p.platform==='status')this.publish(e,this.wifi.ok);
+      if(e.kind==='text_sensor'){if(p.platform==='version')this.publish(e,'ESPHome '+ESPHOME_VER);else if(p.platform==='template'){const f=()=>{const v=this.runL(Lk(p.o.lambda),{});if(v!=null)this.publish(e,String(v));};add(p.iv||60000,f,1500);}}
       if(e.kind==='binary_sensor'&&p.platform==='template'){add(500,()=>{const v=this.runL(Lk(p.o.lambda),{});if(v!==undefined)this.publish(e,!!v);},800);}
       if(e.kind==='switch'&&p.platform==='template'&&Lk(p.o.lambda))add(500,()=>{const v=this.runL(Lk(p.o.lambda),{});if(v!==undefined&&!!v!==!!e._s)this.publish(e,!!v);},800);}
     for(const i of plan.intervals)add(i.iv,()=>this.runActions(i.then,{}).catch(()=>{}),i.iv);
+    for(const e of this.ents.values())if(e.kind==='light'&&e.p.platform==='status_led'){let st=0,bl=false;add(250,()=>{if(!this.wifi.ok&&!e.on){bl=true;st=st?0:1;this.pinWrite(e.p.pin.g,(e.p.pin.inv?!st:!!st)?1:0);}else if(bl){bl=false;this.applyLight(e,e.on,null,true);}},250);}
     if(plan.status_led){let st=0;add(250,()=>{if(this.wifi.ok){if(st){this.pinWrite(plan.status_led.g,plan.status_led.inv?1:0);st=0;}}else{st=st?0:1;this.pinWrite(plan.status_led.g,(plan.status_led.inv?!st:!!st)?1:0);}},250);}}
   tick(){if(!this.running)return;
     for(const t of this.tasks)if(sim.t>=t.next){t.next=Math.max(t.next+t.every,sim.t+1);try{t.fn();}catch(e){this.log('E','app','Chyba úlohy: '+e.message);}}
@@ -613,6 +645,7 @@ class Firmware{
     if(p.pwm){let d=clamp(v,0,1);if(p.pin.inv)d=1-d;r.pwm[g]=d;r.pins[g]=d>0.5?1:0;}else{let l=v>0.5;if(p.pin.inv)l=!l;this.pinWrite(g,l?1:0);}}
   /* --- publikace stavu --- */
   publish(e,v){
+    if(e.kind==='text_sensor'){const x=String(v);if(e.has&&e._s===x)return;e._s=x;e.has=true;this.log('D','text_sensor',"'"+e.name+"': Sending state '"+x+"'");this.mqttPub(this.topic('text_sensor',e,'state'),x,false);for(const k of triggersOf(e.p.o.on_value))this.runActions(k.then,{x}).catch(()=>{});return;}
     if(e.kind==='sensor'){let x=Number(v);for(const F of e.filt){x=this.filter(e,F,x);if(x===undefined)return;}
       e._s=x;e.has=true;this.log('D','sensor',"'"+e.name+"': Sending state "+(Number.isNaN(x)?'nan':x.toFixed(5))+' '+e.unit+' with '+e.acc+' decimals of accuracy');
       this.mqttPub(this.topic('sensor',e,'state'),Number.isNaN(x)?'nan':x.toFixed(e.acc),false);
@@ -625,6 +658,7 @@ class Firmware{
       if(e.kind==='binary_sensor'){if(v){e.pressAt=now;}
         for(const k of triggersOf(e.p.o[v?'on_press':'on_release']))this.runActions(k.then,{x:v}).catch(()=>{});
         for(const k of triggersOf(e.p.o.on_state))this.runActions(k.then,{x:v}).catch(()=>{});
+        if(!v&&e.pressAt)this.dblClick(e,now);
         if(!v&&e.pressAt)for(const k of triggersOf(e.p.o.on_click)){const d=now-e.pressAt;const mn=parseDuration(k.c.min_length||'50ms'),mx=parseDuration(k.c.max_length||'350ms');if(d>=mn&&d<=mx)this.runActions(k.then,{x:true}).catch(()=>{});}}
       else{for(const k of triggersOf(e.p.o[v?'on_turn_on':'on_turn_off']))this.runActions(k.then,{x:v}).catch(()=>{});for(const k of triggersOf(e.p.o.on_state))this.runActions(k.then,{x:v}).catch(()=>{});}}}
   filter(e,F,x){const f=F.f;if(typeof f!=='object'||!f)return x;
@@ -656,6 +690,7 @@ class Firmware{
   cmd(e,c,arg){
     if(e.kind==='switch'){const on=c==='toggle'?!e._s:c==='turn_on';this.setSwitch(e,on);}
     else if(e.kind==='light'){const st=c==='toggle'?!e.on:c==='turn_on';this.applyLight(e,st,null);}
+    else if(e.kind==='button'){this.pressButton(e);}
     else if(e.kind==='output'){if(c==='set_level')this.outWrite(e,Number(arg));else this.outWrite(e,c==='turn_on'?1:0);}}
   setSwitch(e,on,init){const p=e.p;if(!init)this.log('D','switch',"'"+e.name+"': Turning "+(on?'ON':'OFF')+'...');
     if(p.platform==='gpio'){let l=on;if(p.pin.inv)l=!l;this.pinWrite(p.pin.g,l?1:0);this.publish(e,on);}
@@ -663,7 +698,7 @@ class Firmware{
     else if(p.platform==='template'){const act=on?p.o.turn_on_action:p.o.turn_off_action;if(act)this.runActions(asList(act),{}).catch(()=>{});if(p.o.optimistic!==false&&(p.o.optimistic||!Lk(p.o.lambda)))this.publish(e,on);}
     else if(p.platform==='restart'){if(on){this.log('I','switch','Restartuji zařízení...');setTimeout(()=>UI.rebootNode(this.id),50);}}}
   applyLight(e,st,br,init){if(br!=null)e.bright=clamp(Number(br),0,1);if(st!=null)e.on=!!st;if(br!=null&&st==null)e.on=true;e.has=true;
-    const o=this.ents.get(e.p.o.output);if(o)this.outWrite(o,e.on?(e.p.platform==='monochromatic'?e.bright:1):0);
+    const o=this.ents.get(e.p.o.output);if(o)this.outWrite(o,e.on?(e.p.platform==='monochromatic'?e.bright:1):0);else if(e.p.platform==='status_led'&&e.p.pin&&e.p.pin.g!=='A0'){let l=e.on;if(e.p.pin.inv)l=!l;this.pinWrite(e.p.pin.g,l?1:0);}
     if(!init)this.log('D','light',"'"+e.name+"' Setting: state="+(e.on?'ON':'OFF')+(e.p.platform==='monochromatic'?' brightness='+Math.round(e.bright*100)+'%':''));
     this.mqttPub(this.topic('light',e,'state'),JSON.stringify({state:e.on?'ON':'OFF',brightness:Math.round(e.bright*255)}),true);
     for(const k of triggersOf(e.p.o[e.on?'on_turn_on':'on_turn_off']))this.runActions(k.then,{}).catch(()=>{});}
@@ -700,6 +735,8 @@ class Firmware{
       else if(k==='repeat'){for(let i=0;i<(+v.count||0);i++){if(this.gen!==gen)return;await this.runActions(v.then,Object.assign({},scope,{iteration:i}));}}
       else if(k==='wait_until'){const cond=v.condition||v;const to=v.timeout?parseDuration(v.timeout):Infinity;const t0=sim.t;while(this.gen===gen&&!this.evalCond(cond)&&sim.t-t0<to)await sim.sleep(50);}
       else if(k==='mqtt.publish'){const tp=Lx(v.topic)?this.runL(Lx(v.topic),scope):v.topic;let pl=v.payload;if(Lx(pl))pl=this.runL(Lx(pl),scope);await this.mqttPub(String(tp),pl==null?'':String(pl),!!v.retain);}
+      else if(k==='button.press'){const e=this.byId[id];if(e)this.pressButton(e);}
+      else if(k==='mqtt.publish_json'){const tp=Lx(v.topic)?this.runL(Lx(v.topic),scope):v.topic;const root={};const code=Lk(v.payload);if(code)this.runL(code,Object.assign({},scope,{root}));await this.mqttPub(String(tp),JSON.stringify(root),!!v.retain);}
       else if(k==='script.execute'){const s=this.plan.scripts[id];if(s)await this.runActions(s.then,scope);}
       else if(k==='component.update'){const e=this.byId[id];if(e&&e.kind==='sensor')this.pollSensor(e);}}}
   async httpAct(method,o,scope){const hc=this.cfg.http_request;const base=typeof hc==='object'&&hc||{};
@@ -715,6 +752,9 @@ class Firmware{
     if(!res.ok){this.log('W','http_request','HTTP Request failed; URL: '+url+'; Error: '+res.err);for(const k of triggersOf(o.on_error))this.runActions(k.then,scope).catch(()=>{});return;}
     this.log(res.status>=400?'W':'D','http_request','HTTP Request completed; URL: '+url+'; Code: '+res.status+'; Duration: '+res.ms+'ms');
     if(res.status<400)for(const k of triggersOf(o.on_response))this.runActions(k.then,Object.assign({},scope,{x:res.body})).catch(()=>{});}
+  dblClick(e,now){const dc=triggersOf(e.p.o.on_double_click);if(!dc.length)return;const k=dc[0];const d=now-e.pressAt;const mn=parseDuration(k.c.min_length||'50ms'),mx=parseDuration(k.c.max_length||'350ms');
+    if(d>=mn&&d<=mx){if(e.lastShort&&now-e.lastShort<1000){e.lastShort=0;for(const t of dc)this.runActions(t.then,{x:true}).catch(()=>{});}else e.lastShort=now;}else e.lastShort=0;}
+  pressButton(e){this.log('D','button',"'"+e.name+"' Pressed");if(e.p.platform==='restart'){this.log('I','button','Restartuji zařízení...');setTimeout(()=>UI.rebootNode(this.id),50);return;}for(const k of triggersOf(e.p.o.on_press))this.runActions(k.then,{}).catch(()=>{});}
   /* --- Wi‑Fi --- */
   async wifiLoop(gen){const alive=()=>this.gen===gen&&this.running;const w=this.cfg.wifi;if(!w)return;await sim.sleep(rnd(500,900));
     while(alive()){
@@ -733,6 +773,7 @@ class Firmware{
         this.log('C','mdns','mDNS: '+this.name+'.local');
         const c=this.cfg;if(c.web_server)this.log('C','web_server','Web Server: http://'+ip+':'+(c.web_server.port||80));if(c.api!==undefined)this.log('C','api','API Server: '+ip+':6053');if(c.ota!==undefined)this.log('C','ota','OTA: '+ip+':8266');
         for(const e of this.ents.values())if(e.kind==='binary_sensor'&&e.p.platform==='status')this.publish(e,true);
+        for(const e of this.ents.values())if(e.kind==='text_sensor'&&e.p.platform==='wifi_info')this.publish(e,{ip_address:ip,ssid:String(w.ssid),mac_address:this.node.props.mac,bssid:'DC:4F:22:00:00:01',dns_address:gw}[e.p.what]);
         const eb=c.esphome.on_boot;if(eb)triggersOf(eb).forEach(t=>{if(t.c.priority!==undefined&&t.c.priority<=0)this.runActions(t.then,{}).catch(()=>{});});
       }else{await sim.sleep(1000);if(!alive())return;const r=N(this.wifi.router);
         if(!r||r.props.power===false||!S.links.some(l=>(l.a===this.id&&l.b===r.id)||(l.b===this.id&&l.a===r.id))||r.props.ssid!==w.ssid||(r.props.pass||'')!==(w.password||'')){
@@ -771,11 +812,13 @@ class Firmware{
     if(r.path==='/'||r.path==='/index.html'){const list=this.entList().map(e=>({kind:e.kind,id:e.kind+'-'+e.oid,oid:e.oid,name:e.name,state:e.fmt(),unit:e.unit,value:e.kind==='sensor'?e._s:e.kind==='light'?e.on:e._s,brightness:e.bright}));
       const fn=this.cfg.esphome.friendly_name||this.name;
       return{status:200,headers:{'content-type':'text/html','x-esp-ui':JSON.stringify({title:fn,items:list})},body:'<!DOCTYPE html><html><head><title>'+esc(fn)+'</title></head><body><h1>'+esc(fn)+'</h1>'+list.map(x=>'<p>'+esc(x.name)+': '+esc(x.state)+' '+esc(x.unit)+'</p>').join('')+'<footer>ESPHome Web Server '+ESPHOME_VER+'</footer></body></html>'};}
-    const m=/^\/(sensor|binary_sensor|switch|light)\/([^\/]+)(?:\/(turn_on|turn_off|toggle))?\/?$/.exec(r.path);if(!m)return{status:404,body:'Not Found'};
+    const m=/^\/(sensor|binary_sensor|text_sensor|switch|light|button)\/([^\/]+)(?:\/(turn_on|turn_off|toggle|press))?\/?$/.exec(r.path);if(!m)return{status:404,body:'Not Found'};
     const key=decodeURIComponent(m[2]);const e=this.entList().find(x=>x.kind===m[1]&&(x.oid===key||x.id===key||m[1]+'-'+x.oid===key));if(!e)return{status:404,body:'Not Found'};
-    if(m[3]){if(r.method!=='POST')return{status:405,body:'Method Not Allowed'};if(e.kind==='sensor'||e.kind==='binary_sensor')return{status:404,body:'Not Found'};
+    if(m[3]){if(r.method!=='POST')return{status:405,body:'Method Not Allowed'};if(e.kind==='sensor'||e.kind==='binary_sensor'||e.kind==='text_sensor')return{status:404,body:'Not Found'};if(e.kind==='button'){if(m[3]!=='press')return{status:404,body:'Not Found'};this.pressButton(e);return{status:200,body:'OK'};}if(m[3]==='press')return{status:404,body:'Not Found'};
       if(e.kind==='light'&&m[3]!=='turn_off'&&r.query.brightness!==undefined)this.applyLight(e,m[3]==='toggle'?!e.on:true,clamp(+r.query.brightness,0,255)/255);else this.cmd(e,m[3]);return{status:200,body:'OK'};}
     const idn=e.kind+'-'+e.oid;
+    if(e.kind==='text_sensor')return jres(200,{name_id:idn,id:idn,value:e._s,state:e._s});
+    if(e.kind==='button')return{status:404,body:'Not Found'};
     if(e.kind==='sensor')return jres(200,{name_id:idn,id:idn,value:e._s,state:e.fmt()+(e.unit?' '+e.unit:'')});
     if(e.kind==='light')return jres(200,{name_id:idn,id:idn,state:e.on?'ON':'OFF',brightness:Math.round(e.bright*255),color_mode:'brightness'});
     return jres(200,{name_id:idn,id:idn,value:!!e._s,state:e._s?'ON':'OFF'});}
@@ -799,6 +842,8 @@ const ICONS={
  fan:'<circle cx="12" cy="12" r="1.5"/><path d="M12 10.5C11 6 12 3 14 3.500s1 4.500-.8 7M13.500 12.800c4.200 1.800 6.200 4.200 4.800 6s-5.200-.4-6.800-2.800M10.700 13.600c-3.600 2.800-6.800 3.200-7.600 1S6.600 11.400 9.400 11.700"/>',
  kettle:'<path d="M6 9h10l-1 11H7z"/><path d="M16 11h2a2 2 0 0 1 0 4h-2M9 9V6h4v3"/>'};
 const ico=t=>'<svg viewBox="0 0 24 24">'+(ICONS[t]||ICONS.esp)+'</svg>';
+const PI_SVG='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 170"><rect width="260" height="170" fill="#0f1115"/><rect x="30" y="22" width="200" height="126" rx="9" fill="#1f7a46" stroke="#3fbf79" stroke-width="2"/><g fill="#0d0e12"><circle cx="42" cy="34" r="4"/><circle cx="218" cy="34" r="4"/><circle cx="42" cy="136" r="4"/><circle cx="218" cy="136" r="4"/></g><rect x="40" y="18" width="150" height="14" rx="2" fill="#16181d"/><g fill="#d3a84a"><rect x="44" y="20" width="2.2" height="10"/><rect x="52" y="20" width="2.2" height="10"/><rect x="60" y="20" width="2.2" height="10"/><rect x="68" y="20" width="2.2" height="10"/><rect x="76" y="20" width="2.2" height="10"/><rect x="84" y="20" width="2.2" height="10"/><rect x="92" y="20" width="2.2" height="10"/><rect x="100" y="20" width="2.2" height="10"/><rect x="108" y="20" width="2.2" height="10"/><rect x="116" y="20" width="2.2" height="10"/><rect x="124" y="20" width="2.2" height="10"/><rect x="132" y="20" width="2.2" height="10"/><rect x="140" y="20" width="2.2" height="10"/><rect x="148" y="20" width="2.2" height="10"/><rect x="156" y="20" width="2.2" height="10"/><rect x="164" y="20" width="2.2" height="10"/></g><rect x="92" y="62" width="48" height="48" rx="4" fill="#b9bec8" stroke="#8c93a1"/><rect x="152" y="70" width="26" height="26" rx="3" fill="#20242c" stroke="#3a4050"/><rect x="196" y="58" width="34" height="30" fill="#9aa3b2" stroke="#6d7585"/><rect x="196" y="94" width="34" height="30" fill="#9aa3b2" stroke="#6d7585"/><rect x="40" y="106" width="30" height="36" fill="#9aa3b2" stroke="#6d7585"/><rect x="30" y="60" width="14" height="22" fill="#2b2f3a"/><text x="116" y="92" font-family="Arial,sans-serif" font-size="8" fill="#4a5060" text-anchor="middle">SBC</text><text x="130" y="163" font-family="Arial,sans-serif" font-size="9" fill="#8d93a3" text-anchor="middle">foto 260×170 px – klikni a nahraj vlastní</text></svg>');
+function resizePhoto(file,cb){const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const W=520,H=340,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');const k=Math.max(W/im.width,H/im.height);const w=im.width*k,hh=im.height*k;x.drawImage(im,(W-w)/2,(H-hh)/2,w,hh);cb(c.toDataURL('image/jpeg',.85));};im.onerror=()=>toast('Obrázek nelze načíst','Zkus jiný soubor (PNG, JPG).','err');im.src=rd.result;};rd.readAsDataURL(file);}
 const ESP_SVG='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 272 272"><defs><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e4e7ec"/><stop offset=".5" stop-color="#b9bec8"/><stop offset="1" stop-color="#dfe2e8"/></linearGradient></defs><rect x="62" y="14" width="148" height="244" rx="7" fill="#1b1e25" stroke="#303644" stroke-width="2"/><path d="M84 88V38h16v40h16V38h16v40h16V38h16v40h16V38h14" stroke="#d3a84a" stroke-width="5" fill="none" stroke-linejoin="round"/><rect x="76" y="98" width="120" height="110" rx="4" fill="url(#m)" stroke="#8c93a1"/><text x="136" y="148" font-family="Arial,sans-serif" font-weight="700" font-size="19" fill="#2a2f3a" text-anchor="middle">ESP-12F</text><text x="136" y="168" font-family="Arial,sans-serif" font-size="10" fill="#4a5060" text-anchor="middle">AI-THINKER</text><rect x="100" y="180" width="72" height="14" rx="2" fill="none" stroke="#6b7282" stroke-width="1"/><g fill="#d3a84a"><rect x="55" y="108" width="11" height="8"/><rect x="55" y="125" width="11" height="8"/><rect x="55" y="142" width="11" height="8"/><rect x="55" y="159" width="11" height="8"/><rect x="55" y="176" width="11" height="8"/><rect x="55" y="193" width="11" height="8"/><rect x="55" y="210" width="11" height="8"/><rect x="55" y="227" width="11" height="8"/><rect x="206" y="108" width="11" height="8"/><rect x="206" y="125" width="11" height="8"/><rect x="206" y="142" width="11" height="8"/><rect x="206" y="159" width="11" height="8"/><rect x="206" y="176" width="11" height="8"/><rect x="206" y="193" width="11" height="8"/><rect x="206" y="210" width="11" height="8"/><rect x="206" y="227" width="11" height="8"/><rect x="88" y="251" width="8" height="11"/><rect x="108" y="251" width="8" height="11"/><rect x="128" y="251" width="8" height="11"/><rect x="148" y="251" width="8" height="11"/><rect x="168" y="251" width="8" height="11"/><rect x="188" y="251" width="8" height="11"/></g></svg>');
 let ESP_IMG=ESP_SVG;try{const i=localStorage.getItem('espLab.img');if(i)ESP_IMG=i;}catch(e){}
 function setEspImg(u){ESP_IMG=u||ESP_SVG;$$('img.espimg').forEach(i=>i.src=ESP_IMG);try{u?localStorage.setItem('espLab.img',u):localStorage.removeItem('espLab.img');}catch(e){}}
@@ -932,6 +977,58 @@ interval:
           else:
             - switch.turn_off: topeni
 `;
+const YAML_GARDEN=`esphome:
+  name: zahrada-meteo
+  friendly_name: Zahrada – meteostanice
+
+esp8266:
+  board: nodemcuv2
+
+logger:
+api:
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+mqtt:
+  broker: 10.0.1.10
+  topic_prefix: dum/zahrada
+
+sensor:
+  - platform: dht
+    pin: D2
+    model: DHT11
+    temperature:
+      name: "Teplota venku"
+      id: teplota_venku
+    humidity:
+      name: "Vlhkost venku"
+    update_interval: 15s
+
+  - platform: adc
+    pin: A0
+    name: "Světlo venku"
+    update_interval: 15s
+    filters:
+      - multiply: 100
+    unit_of_measurement: "%"
+
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      name: "IP adresa"
+
+light:
+  - platform: status_led
+    name: "Stavová LED"
+    id: stav_led
+    pin:
+      number: GPIO2
+      inverted: true
+`;
 const yamlBlank=mac=>`esphome:
   name: esphome-web-${mac.replace(/:/g,'').slice(-6).toLowerCase()}
 
@@ -962,9 +1059,9 @@ function newNode(type,x,y,id){const T=TYPES[type];const n={id:id||uid(type+'_'),
   const cnt=(S?S.nodes.filter(o=>o.type===type).length:0)+1;
   switch(type){
     case'router':Object.assign(p,{name:'Router',ssid:'SmartHome',pass:'heslo12345',ip:'10.0.1.1',mask:'255.255.255.0',dhcpStart:100,internet:true,power:true});break;
-    case'esp':{const mac=randMac();Object.assign(p,{name:'ESP-12F #'+cnt,mac,room:'Obývák',rssi:-55,power:true,yaml:yamlBlank(mac)});break;}
+    case'esp':{const mac=randMac();Object.assign(p,{name:'ESP-12F #'+cnt,mac,room:'Obývák',rssi:-55,power:true,boardBtn:'D2',yaml:yamlBlank(mac)});break;}
     case'pc':Object.assign(p,{name:'Počítač',hostname:'pc-desktop',ip:'10.0.1.32',power:true,services:{gotify:{on:true,port:80,token:''},mqtt:{on:false,port:1883},echo:{on:false,port:8000}}});break;
-    case'rpi':Object.assign(p,{name:'Raspberry Pi',hostname:'raspberrypi',ip:'10.0.1.10',power:true,services:{gotify:{on:false,port:8080,token:''},mqtt:{on:true,port:1883},echo:{on:false,port:8000}}});break;
+    case'rpi':Object.assign(p,{name:'Raspberry Pi',hostname:'raspberrypi',ip:'10.0.1.10',power:true,photo:null,rules:[],services:{gotify:{on:false,port:8080,token:''},mqtt:{on:true,port:1883},echo:{on:false,port:8000}}});break;
     default:Object.assign(p,{name:T.label+(cnt>1?' #'+cnt:''),parent:null,pin:null});
       if(type==='button'||type==='door')p.wiring='vcc';if(type==='pir')p.auto=true;if(type==='led')p.color='#ff4d4d';if(type==='relay')p.active='high';if(T.watts)p.watts=T.watts;}
   return n;}
@@ -974,19 +1071,23 @@ function defaultScene(){
   const add=(type,id,x,y,props)=>{const n=newNode(type,x,y,id);Object.assign(n.props,props||{});S0.nodes.push(n);return n;};
   add('router','router1',60,330,{name:'Domácí router'});
   add('pc','pc1',60,60,{name:'Počítač',hostname:'pc-gotify'});
-  add('rpi','rpi1',60,560,{name:'Raspberry Pi',hostname:'raspberrypi'});
+  add('rpi','rpi1',60,560,{name:'Raspberry Pi',hostname:'raspberrypi',rules:[{id:'r1',on:true,topic:'dum/kuchyn/sensor/teplota/state',op:'<',val:'17',act:'http',method:'POST',target:'http://10.0.1.32:80/message?token=simulace',payload:'{"title":"Kuchyň vychládá","message":"Teplota {{value}} °C"}',cool:60}]});
   add('esp','esp1',380,40,{name:'Zvonek',room:'Obývák',yaml:YAML_USER});
   add('esp','esp2',380,350,{name:'Kuchyň – klima',room:'Kuchyň',yaml:YAML_KITCHEN});
+  add('esp','esp3',380,660,{name:'Zahrada',room:'Venku',rssi:-72,yaml:YAML_GARDEN});
   add('button','btn1',760,34,{name:'Tlačítko zvonku',parent:'esp1',pin:'D1'});
   add('led','led1',760,150,{name:'LED u dveří',parent:'esp1',pin:'D5'});
   add('dht11','dht1',760,330,{name:'DHT11',parent:'esp2',pin:'D2'});
+  add('dht11','dht2',760,680,{name:'DHT11 venku',parent:'esp3',pin:'D2'});
+  add('ldr','ldr1',760,780,{name:'LDR venku',parent:'esp3',pin:'A0'});
   add('pir','pir1',760,430,{name:'PIR pohyb',parent:'esp2',pin:'D6'});
   add('relay','relay1',760,530,{name:'Relé topení',parent:'esp2',pin:'D7'});
   add('heater','heater1',1010,530,{name:'Přímotop 1,8 kW',parent:'relay1'});
-  ['pc1','rpi1','esp1','esp2'].forEach((d,i)=>S0.links.push({id:'l'+i,a:'router1',b:d}));
+  ['pc1','rpi1','esp1','esp2','esp3'].forEach((d,i)=>S0.links.push({id:'l'+i,a:'router1',b:d}));
   return S0;}
 let saveT=null;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{S.view=view;localStorage.setItem('espLab.v1',JSON.stringify(S));}catch(e){}},400);}
-function normalize(s){for(const r of ROOMS){const R=s.env.rooms[r]=s.env.rooms[r]||{temp:20,hum:45,humBase:45,lux:100};R.luxTotal=R.lux;R.heat=0;R.humAdd=0;R.luxAdd=0;}return s;}
+function normalize(s){for(const r of ROOMS){const R=s.env.rooms[r]=s.env.rooms[r]||{temp:20,hum:45,humBase:45,lux:100};R.luxTotal=R.lux;R.heat=0;R.humAdd=0;R.luxAdd=0;}const E=s.env;if(E.outsideHum===undefined)E.outsideHum=72;if(E.cloud===undefined)E.cloud=.35;if(E.cycle===undefined)E.cycle=true;
+  for(const n of s.nodes){if(n.type==='esp'&&n.props.boardBtn===undefined)n.props.boardBtn='D2';if(n.type==='rpi'){if(!n.props.rules)n.props.rules=[];if(n.props.photo===undefined)n.props.photo=null;}}return s;}
 function toast(title,msg,type){const t=h('div',{class:'toast '+(type||'')},h('b',{},title),msg&&h('span',{},msg));$('#toasts').append(t);setTimeout(()=>t.remove(),type==='err'?7000:4500);while($('#toasts').children.length>4)$('#toasts').firstChild.remove();}
 /* ---------- plátno ---------- */
 const world=$('#world'),nodesEl=$('#nodes'),wiresEl=$('#wires'),vp=$('#vp'),stage=$('#stage');
@@ -1031,12 +1132,29 @@ BUILD.netdev=(n,b,r)=>{const ipk=h('b'),svc=h('div',{style:'display:flex;gap:5px
     const items=[];const s=P.services;if(s.gotify.on)items.push(h('span',{class:'badge on'},'Gotify :'+s.gotify.port));if(s.mqtt.on)items.push(h('span',{class:'badge on'},'MQTT :'+s.mqtt.port));if(s.echo.on)items.push(h('span',{class:'badge on'},'HTTP :'+s.echo.port));if(R.unread)items.push(h('span',{class:'badge warn'},'🔔 '+R.unread));
     const key=items.map(x=>x.textContent).join('|');if(svc.dataset.k!==key){svc.dataset.k=key;svc.replaceChildren(...items);}
     const up=devUp(n);r.dot.className='dot '+(up?'ok':(P.power===false?'err':'warn'));r.el.classList.toggle('off',P.power===false);};};
-BUILD.pc=BUILD.rpi=BUILD.netdev;
-BUILD.esp=(n,b,r)=>{const img=h('img',{class:'espimg',src:"esp12f.png",alt:'ESP-12F',draggable:'false'}),st=h('span',{class:'badge'}),ipk=h('b'),rm=h('b'),sig=h('b');
+BUILD.pc=BUILD.netdev;
+BUILD.rpi=(n,b,r)=>{const P=n.props;
+  const ph=h('img',{alt:'Foto Raspberry Pi',draggable:'false',style:'width:100%;height:100%;object-fit:cover;display:block'});
+  const file=h('input',{type:'file',accept:'image/*',hidden:true});
+  const box=h('div',{class:'noDrag',title:'Klikni a nahraj vlastní fotku (260×170 px)',style:'width:100%;aspect-ratio:260/170;border-radius:8px;overflow:hidden;background:#0d0e12;border:1px solid var(--line);cursor:pointer;position:relative'},ph,file);
+  box.addEventListener('click',e=>{if(e.target!==file)file.click();});
+  file.addEventListener('click',e=>e.stopPropagation());
+  file.addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;resizePhoto(f,url=>{P.photo=url;save();toast('Fotka nahrána','Uložena v této scéně.');});e.target.value='';});
+  const ipk=h('b'),cpu=h('b'),tmp=h('b'),ram=h('b'),svc=h('div',{style:'display:flex;gap:5px;flex-wrap:wrap'});
+  b.append(box,kv('IP',ipk),kv('CPU',cpu),kv('Teplota SoC',tmp),kv('RAM',ram),svc);let ph0=null;
+  r.upd=()=>{r.title.textContent=P.name;r.subt.textContent=P.hostname;ipk.textContent=P.ip;const key=P.photo||'';if(key!==ph0){ph0=key;ph.src=P.photo||PI_SVG;}
+    const R=rt(n.id),s=R.sys,up=devUp(n);cpu.textContent=up&&s?s.cpu.toFixed(0)+' %':'—';tmp.textContent=up&&s?s.temp.toFixed(1)+' °C':'—';ram.textContent=up&&s?s.ram.toFixed(0)+' %':'—';
+    const items=[];const sv=P.services;if(sv.gotify.on)items.push(h('span',{class:'badge on'},'Gotify :'+sv.gotify.port));if(sv.mqtt.on)items.push(h('span',{class:'badge on'},'MQTT :'+sv.mqtt.port));if(sv.echo.on)items.push(h('span',{class:'badge on'},'HTTP :'+sv.echo.port));
+    const nr=(P.rules||[]).filter(x=>x.on).length;if(nr)items.push(h('span',{class:'badge on'},'Pravidla '+nr));if(R.unread)items.push(h('span',{class:'badge warn'},'🔔 '+R.unread));
+    const k2=items.map(x=>x.textContent).join('|');if(svc.dataset.k!==k2){svc.dataset.k=k2;svc.replaceChildren(...items);}
+    r.dot.className='dot '+(up?'ok':(P.power===false?'err':'warn'));r.el.classList.toggle('off',P.power===false);};};
+
+BUILD.esp=(n,b,r)=>{const img=h('img',{class:'espimg',src:ESP_IMG,alt:'ESP-12F',draggable:'false'}),st=h('span',{class:'badge'}),ipk=h('b'),rm=h('b'),sig=h('b');
   const grid=h('div',{class:'pgrid'}),cells={};PINS.forEach(p=>{const i=h('i');const c=h('div',{class:'pc'},p.d,i);c._i=i;cells[p.g]=c;grid.append(c);});
-  const obl=h('i',{class:'obl'}),ll=h('span');
-  b.append(h('div',{class:'espb'},img,h('div',{class:'l'},st,kv('IP',ipk),kv('Místnost',rm),kv('Signál',sig))),grid,h('div',{class:'lastlog'},obl,ll));
-  r.upd=()=>{const P=n.props,f=FW[n.id];r.title.textContent=P.name;r.subt.textContent=(f&&f.cfg&&f.cfg.esphome&&f.cfg.esphome.name)||'—';rm.textContent=P.room;
+  const obl=h('i',{class:'obl'}),ll=h('span');const btn=h('button',{class:'btn sm noDrag',title:'Tlačítko na desce (pin nastavíš ve Vlastnostech)'},'BTN');
+  {const R0=rt(n.id);btn.addEventListener('pointerdown',()=>{R0.boardPressed=true;btn.classList.add('pri');});const upb=()=>{if(!R0.boardPressed)return;btn.classList.remove('pri');setTimeout(()=>{R0.boardPressed=false;},140);};btn.addEventListener('pointerup',upb);btn.addEventListener('pointerleave',upb);btn.addEventListener('pointercancel',upb);}
+  b.append(h('div',{class:'espb'},img,h('div',{class:'l'},st,kv('IP',ipk),kv('Místnost',rm),kv('Signál',sig))),grid,h('div',{class:'ctl'},h('div',{class:'lastlog',style:'flex:1;min-width:0'},obl,ll),btn));
+  r.upd=()=>{const P=n.props,f=FW[n.id];r.title.textContent=P.name;btn.hidden=!P.boardBtn;btn.textContent=P.boardBtn?'BTN · '+P.boardBtn:'';r.subt.textContent=(f&&f.cfg&&f.cfg.esphome&&f.cfg.esphome.name)||'—';rm.textContent=P.room==='Venku'?'☁ Venku':P.room;
     let s='Vypnuto',cls='err';if(P.power!==false){if(f&&f.running){if(f.wifi.ok){s='Online';cls='on';}else{s='Hledám Wi‑Fi…';cls='warn';}}else{s=(f&&f.probs&&f.probs.some(p=>p.level==='error'))?'Chyba konfigurace':'Nespuštěno';cls='err';}}
     st.textContent=s;st.className='badge '+cls;r.dot.className='dot '+(cls==='on'?'ok':cls==='warn'?'warn':'err');ipk.textContent=f&&f.wifi.ok?f.wifi.ip:'—';sig.textContent=f&&f.wifi.ok?(P.rssi??-55)+' dBm':'—';r.el.classList.toggle('off',P.power===false);
     const R=rt(n.id);for(const p of PINS){const c=cells[p.g];const used=S.nodes.some(x=>x.props.parent===n.id&&x.props.pin===p.d);c.classList.toggle('used',used);
@@ -1115,7 +1233,7 @@ vp.addEventListener('dragover',e=>e.preventDefault());
 vp.addEventListener('drop',e=>{e.preventDefault();const t=e.dataTransfer.getData('text/plain');if(TYPES[t]){const w=screenToWorld(e.clientX,e.clientY);addNode(t,w.x-90,w.y-20);}});
 window.addEventListener('keydown',e=>{if(e.key==='Delete'||e.key==='Backspace'){const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;if(!sel)return;e.preventDefault();if(sel.kind==='wire')removeWire(sel.id);else removeNode(sel.id);}});
 function zoomBy(f){const r=vp.getBoundingClientRect();const k=clamp(view.k*f,.3,1.8);const mx=r.width/2,my=r.height/2;view.x=mx-(mx-view.x)*(k/view.k);view.y=my-(my-view.y)*(k/view.k);view.k=k;applyView();save();}
-function fitView(){if(!S.nodes.length)return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;S.nodes.forEach(n=>{x0=Math.min(x0,n.x);y0=Math.min(y0,n.y);x1=Math.max(x1,n.x+TYPES[n.type].w);y1=Math.max(y1,n.y+(n.type==='esp'?230:110));});
+function fitView(){if(!S.nodes.length)return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;S.nodes.forEach(n=>{x0=Math.min(x0,n.x);y0=Math.min(y0,n.y);x1=Math.max(x1,n.x+TYPES[n.type].w);y1=Math.max(y1,n.y+(n.type==='esp'?230:n.type==='rpi'?340:110));});
   const r=vp.getBoundingClientRect();const k=clamp(Math.min((r.width-60)/(x1-x0),(r.height-60)/(y1-y0)),.3,1.1);view.k=k;view.x=(r.width-(x1-x0)*k)/2-x0*k;view.y=(r.height-(y1-y0)*k)/2-y0*k;applyView();save();}
 /* ---------- paleta ---------- */
 const PDESC={router:'Wi‑Fi AP + DHCP',esp:'ESP8266 · Wi‑Fi · ESPHome',pc:'Gotify, MQTT, terminál',rpi:'MQTT broker, služby',dht11:'teplota a vlhkost',pir:'detekce pohybu',button:'GPIO vstup',door:'magnetický kontakt',ldr:'analogové světlo (A0)',led:'GPIO / PWM',relay:'spíná zátěž',buzzer:'zvuková signalizace',lamp:'světlo, +300 lx',heater:'ohřívá místnost',fan:'chladí a odvlhčuje',kettle:'zvyšuje vlhkost'};
@@ -1142,7 +1260,7 @@ function yamlEditor(n){const f=fwOf(n.id);const wrap=h('div',{style:'display:fle
   const pre=h('pre',{class:'yh','aria-hidden':'true'}),gut=h('pre',{class:'yg','aria-hidden':'true'});
   const ed=h('div',{class:'yed'},gut,pre,ta);let probList=[];
   const render=()=>{const errs=probList.filter(p=>p.level==='error');pre.innerHTML=yamlHL(ta.value,errs);const cnt=ta.value.split('\n').length;let g='';for(let i=1;i<=cnt+1;i++)g+=(i>cnt?'':'<span style="'+(errs.some(p=>p.line===i)?'color:var(--err);font-weight:700':'')+'">'+i+'</span>')+'\n';gut.innerHTML=g;pre.scrollTop=ta.scrollTop;pre.scrollLeft=ta.scrollLeft;gut.scrollTop=ta.scrollTop;};
-  const validate=()=>{const tmp=compileConfig({props:{yaml:ta.value},id:n.id});probList=tmp.probs;const er=probList.filter(p=>p.level==='error').length,wr=probList.filter(p=>p.level==='warn').length;
+  const validate=()=>{const tmp=compileConfig({props:Object.assign({},n.props,{yaml:ta.value}),id:n.id});probList=tmp.probs;const er=probList.filter(p=>p.level==='error').length,wr=probList.filter(p=>p.level==='warn').length;
     status.className='badge '+(er?'err':wr?'warn':'on');status.textContent=er?er+' chyb'+(er>1?'y':'a'):wr?wr+' upozornění':'konfigurace OK';
     probs.replaceChildren(...(probList.length?probList.sort((a,b)=>a.line-b.line).map(p=>h('div',{class:'prob '+p.level,onclick:()=>jump(p.line)},h('b',{},p.level==='error'?'CHYBA':'VAROVÁNÍ'),h('span',{style:'flex:1'},p.msg),h('span',{class:'ln'},'ř. '+p.line))):[h('div',{class:'ok-line'},'✓ YAML je platný a odpovídá podporovaným komponentám.')]));
     render();dirty();};
@@ -1155,7 +1273,35 @@ function yamlEditor(n){const f=fwOf(n.id);const wrap=h('div',{style:'display:fle
   const flash=async()=>{n.props.yaml=ta.value;validate();const r=await f.boot();f.deployed=n.props.yaml;dirty();
     if(!r.ok&&n.props.power!==false){toast('Překlad selhal','Oprav chyby v YAML (viz seznam pod editorem).','err');}else if(r.ok){toast('Nahráno do '+n.props.name,'Firmware '+ESPHOME_VER+' – zařízení se restartovalo');curTab==='cfg'&&0;}
     NE[n.id]&&NE[n.id].upd();};
-  const tpl=sel_([['','Vložit příklad…'],['dht','DHT11 teplota/vlhkost'],['pir','PIR pohyb'],['btn','Tlačítko → Gotify'],['led','LED (PWM světlo)'],['relay','Relé / spínač'],['ldr','Fotorezistor ADC'],['mqtt','MQTT broker'],['interval','Interval + podmínka']],'',v=>{if(!v)return;const S_={dht:`
+  const tpl=sel_([['','Vložit příklad…'],['dht','DHT11 teplota/vlhkost'],['pir','PIR pohyb'],['btn','Tlačítko → Gotify'],['led','LED (PWM světlo)'],['sled','Vestavěná LED + tlačítko'],['text','Textové senzory (IP, SSID)'],['relay','Relé / spínač'],['ldr','Fotorezistor ADC'],['mqtt','MQTT broker'],['interval','Interval + podmínka']],'',v=>{if(!v)return;const S_={sled:`
+light:
+  - platform: status_led
+    name: "Vestavěná LED"
+    id: builtin_led
+    pin:
+      number: GPIO2
+      inverted: true
+
+binary_sensor:
+  - platform: gpio
+    pin:
+      number: GPIO4
+      mode: INPUT_PULLUP
+      inverted: true
+    name: "Vestavěné tlačítko"
+    on_press:
+      then:
+        - light.toggle: builtin_led
+`,text:`
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      name: "IP adresa"
+    ssid:
+      name: "Wi-Fi síť"
+  - platform: version
+    name: "Verze ESPHome"
+`,dht:`
 sensor:
   - platform: dht
     pin: D2
@@ -1211,8 +1357,8 @@ sensor:
     name: "Osvětlení"
     update_interval: 5s
     filters:
-      - multiply: 1000
-    unit_of_measurement: "lx"
+      - multiply: 100
+    unit_of_measurement: "%"
 `,mqtt:`
 mqtt:
   broker: 10.0.1.10
@@ -1238,6 +1384,7 @@ function entitiesView(n){const f=fwOf(n.id);const w=h('div',{class:'ib'});const 
     if(s!==sig){sig=s;holder.replaceChildren();for(const k in rows)delete rows[k];
       if(!list.length)holder.append(h('div',{class:'empty'},f.running?'Konfigurace neobsahuje žádné pojmenované entity.':'Zařízení neběží.'));
       for(const e of list){const v=h('span',{class:'v'}),ctl=h('span',{class:'ctl'});
+        if(e.kind==='button')ctl.append(h('button',{class:'btn sm',onclick:()=>f.cmd(e,'press')},'Stisknout'));
         if(e.kind==='switch'||e.kind==='light'){ctl.append(h('button',{class:'btn sm',onclick:()=>f.cmd(e,'toggle')},'Přepnout'));if(e.kind==='light'&&e.p.platform==='monochromatic'){const r=h('input',{type:'range',min:'0',max:'100',style:'width:90px',value:Math.round(e.bright*100)});r.addEventListener('input',()=>f.applyLight(e,null,r.value/100));ctl.append(r);}}
         const row=h('div',{class:'ent'},h('span',{class:'badge'},e.kind.replace('_',' ')),h('div',{class:'n'},h('b',{},e.name),h('small',{},e.kind+'.'+e.oid)),ctl,v);holder.append(row);rows[e.id]=v;}}
     for(const e of list){const v=rows[e.id];if(v){const t=e.has?e.fmt()+(e.unit&&e.kind==='sensor'?' '+e.unit:''):'—';if(v.textContent!==t)v.textContent=t;}}
@@ -1252,8 +1399,9 @@ function pinsView(n){const w=h('div',{class:'ib'});const items=S.nodes.filter(x=
   w._re=()=>{buildInspector(true);};
   w.append(h('div',{class:'sec'},h('h5',{},'Mapování NodeMCU'),h('div',{class:'mono',style:'color:var(--muted);line-height:1.7'},PINS.map(p=>p.d+'=GPIO'+p.g).join('  ·  ')),h('small',{style:'color:var(--dim)'},'GPIO0, GPIO2 a GPIO15 mají při startu zvláštní roli (boot režim). D4 = vestavěná modrá LED (aktivní v nule).')));return w;}
 function espProps(n){const w=h('div',{class:'ib'});const f=fwOf(n.id);
-  w.append(h('div',{class:'row2'},fld('Název v aplikaci',inp(n,'name')),fld('Místnost (okolní prostředí)',sel_(ROOMS,n.props.room,v=>{n.props.room=v;NE[n.id].upd();save();}),'Teplotu, vlhkost a světlo čte DHT11/LDR z této místnosti.')),
+  w.append(h('div',{class:'row2'},fld('Název v aplikaci',inp(n,'name')),fld('Umístění (okolní prostředí)',sel_(ROOMS.map(r=>[r,r==='Venku'?'Venku (venkovní prostředí)':r]),n.props.room,v=>{n.props.room=v;if(v==='Venku'&&n.props.rssi>-65)n.props.rssi=-72;NE[n.id].upd();save();buildInspector(true);}),'Venku čidla měří počasí a denní cyklus. DHT11 pod 0 °C ukazuje 0.')),
     h('div',{class:'row2'},fld('MAC adresa',h('input',{class:'inp mono',value:n.props.mac,readonly:true})),fld('Síla signálu (dBm)',h('div',{class:'lbl'},(()=>{const r=h('input',{type:'range',min:-90,max:-30,value:n.props.rssi});const o=h('b',{style:'width:48px;text-align:right'},n.props.rssi);r.addEventListener('input',()=>{n.props.rssi=+r.value;o.textContent=r.value;save();});return h('span',{style:'display:flex;gap:8px;align-items:center;flex:1'},r,o);})()))),
+    h('div',{class:'row2'},fld('Tlačítko na desce',sel_([['','žádné'],['D2','D2 / GPIO4'],['D3','D3 / GPIO0 (FLASH)'],['D1','D1 / GPIO5'],['D5','D5 / GPIO14']],n.props.boardBtn||'',v=>{n.props.boardBtn=v;NE[n.id].upd();save();}),'Stisk čte pin jako log. 0 (s externím pull-upem).'),fld('Vestavěná LED','GPIO2 (D4)'.length?h('input',{class:'inp mono',value:'GPIO2 (D4), svítí při log. 0',readonly:true}):null)),
     h('div',{class:'sec'},h('h5',{},'Napájení a restart'),h('div',{class:'lbl'},h('span',{},'Zapnuto (USB 5 V)'),tog(n.props.power!==false,v=>{UI.setPower(n.id,v);})),h('div',{class:'ctl'},h('button',{class:'btn',onclick:()=>UI.rebootNode(n.id)},'Restartovat'),h('button',{class:'btn',onclick:()=>{const r=rt(n.id);const links=S.links.filter(l=>l.a===n.id||l.b===n.id);S.links=S.links.filter(l=>!links.includes(l));drawWires();toast('Wi‑Fi odpojena','Odpojil jsi ESP od routeru (simulace výpadku).','warn');buildInspector(true);save();}},'Odpojit od Wi‑Fi'))),
     h('div',{class:'sec'},h('h5',{},'Obrázek čipu'),h('div',{class:'ctl'},h('img',{class:'espimg',src:ESP_IMG,style:'width:56px;height:56px;object-fit:contain;background:#0d0e12;border-radius:8px'}),h('label',{class:'btn'},'Nahrát PNG (272×272)',h('input',{type:'file',accept:'image/png,image/*',hidden:true,onchange:e=>{const fl=e.target.files[0];if(!fl)return;const rd=new FileReader();rd.onload=()=>{setEspImg(rd.result);toast('Obrázek nahrazen','Použije se na všech ESP uzlech.');};rd.readAsDataURL(fl);}})),h('button',{class:'btn ghost',onclick:()=>setEspImg(null)},'Výchozí')),h('small',{style:'color:var(--dim)'},'Vlastní PNG se uloží jen v tomto prohlížeči.')));return w;}
 function routerProps(n){const w=h('div',{class:'ib'});const P=n.props;
@@ -1267,7 +1415,7 @@ function netProps(n){const w=h('div',{class:'ib'});const P=n.props;
     h('h5',{style:'margin:6px 0 0;font-size:12px;color:var(--muted)'},'SLUŽBY NA ZAŘÍZENÍ'),
     svcSec(n,'gotify','Gotify server (push notifikace)',80,fld('Token aplikace (volitelně)',(()=>{const i=h('input',{class:'inp mono',value:P.services.gotify.token,placeholder:'prázdné = přijme jakýkoli token'});i.addEventListener('input',()=>{P.services.gotify.token=i.value.trim();save();});return i;})())),
     svcSec(n,'mqtt','MQTT broker (Mosquitto)',1883),svcSec(n,'echo','HTTP server (přijímá a loguje požadavky)',8000));
-  const link=S.links.find(l=>l.a===n.id||l.b===n.id);w.append(h('div',{class:'note'+(link?' n-ok':'')},h('div',{},h('b',{},link?'Připojeno k routeru '+N(link.a===n.id?link.b:link.a).props.name:'Nepřipojeno k routeru'),h('p',{},link?'Ethernet. Komunikuje s ostatními zařízeními v podsíti.':'Propoj výstupní port routeru s tímto zařízením.'))));return w;}
+  const link=S.links.find(l=>l.a===n.id||l.b===n.id);w.append(h('div',{class:'note'+(link?' n-ok':'')},h('div',{},h('b',{},link?'Připojeno k routeru '+N(link.a===n.id?link.b:link.a).props.name:'Nepřipojeno k routeru'),h('p',{},link?'Ethernet. Komunikuje s ostatními zařízeními v podsíti.':'Propoj výstupní port routeru s tímto zařízením.'))));if(n.type==='rpi')w.append(photoSec(n));return w;}
 function periphProps(n){const w=h('div',{class:'ib'});const P=n.props;const par=P.parent&&N(P.parent);
   w.append(fld('Název',inp(n,'name')));
   if(par&&par.type==='esp')w.append(fld('Připojeno k pinu',sel_(PINS.filter(p=>n.type==='ldr'?p.d==='A0':p.d!=='A0'&&p.d!=='RX'&&p.d!=='TX').map(p=>[p.d,p.d+' / GPIO'+p.g]),P.pin,v=>{const dup=S.nodes.find(x=>x!==n&&x.props.parent===P.parent&&x.props.pin===v);if(dup){toast('Pin '+v+' je obsazený',dup.props.name,'warn');buildInspector(true);return;}P.pin=v;NE[n.id].upd();NE[par.id].upd();drawWires();save();}),'V YAML použij stejný pin (D = NodeMCU, GPIOx = čip).'));
@@ -1290,7 +1438,7 @@ function termView(n){const w=h('div',{style:'display:flex;flex-direction:column;
   const run=async line=>{P(user+'@'+host()+':~$ '+line,'l-I');line=line.trim();if(!line)return;R.hist.push(line);hi=R.hist.length;const a=tokenize(line);const cmd=a.shift();
     if(!devUp(n)&&cmd!=='clear'){P(n.props.power===false?'zařízení je vypnuté':'síť není dostupná – propoj zařízení s routerem','l-E');return;}
     try{switch(cmd){
-      case'help':P('help · clear · hostname · ifconfig · ping [-c N] <host> · curl [-X M] [-H "k: v"] [-d data] <url>\nmosquitto_pub -h <broker> [-p port] -t <topic> -m <msg> [-r]\nmosquitto_sub -h <broker> [-p port] -t <filtr> [-W sekundy]\ngotify  (zobrazí přijaté zprávy na tomto zařízení)');break;
+      case'help':P('help · clear · hostname · ifconfig · ping [-c N] <host> · curl [-X M] [-H "k: v"] [-d data] <url>\nmosquitto_pub -h <broker> [-p port] -t <topic> -m <msg> [-r]\nmosquitto_sub -h <broker> [-p port] -t <filtr> [-W sekundy]\ngotify  (zobrazí přijaté zprávy na tomto zařízení)\nuptime · free · df · systemctl status <služba> · scan (síť) · nc -zv <host> <port> · vcgencmd measure_temp (RPi)');break;
       case'clear':out.textContent='';break;case'hostname':P(host());break;
       case'ifconfig':case'ip':{const r=routerOf(n);P('eth0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>\n        inet '+n.props.ip+'  netmask '+(r?r.props.mask:'255.255.255.0')+'  gateway '+(r?r.props.ip:'—'));break;}
       case'ping':{let c=4,host_=null;for(let i=0;i<a.length;i++){if(a[i]==='-c')c=+a[++i]||4;else host_=a[i];}if(!host_){P('ping: chybí cíl','l-E');break;}P('PING '+host_+' 56 bytes');let ok=0;for(let i=0;i<c;i++){const r=await netPing(n,host_);if(r.ok){ok++;P('64 bytes from '+(r.ip||host_)+': icmp_seq='+(i+1)+' ttl=64 time='+r.ms.toFixed(1)+' ms');}else P('From '+n.props.ip+' icmp_seq='+(i+1)+' '+r.err,'l-W');await sim.sleep(1000);}P('--- '+c+' odesláno, '+ok+' přijato, '+Math.round((c-ok)/c*100)+'% ztráta','l-C');break;}
@@ -1304,7 +1452,7 @@ function termView(n){const w=h('div',{style:'display:flex;flex-direction:column;
       case'mosquitto_sub':{let host_='localhost',port=1883,t='#',wt=5;for(let i=0;i<a.length;i++){const x=a[i];if(x==='-h')host_=a[++i];else if(x==='-p')port=+a[++i];else if(x==='-t')t=a[++i];else if(x==='-W')wt=+a[++i];}
         const ln=host_==='localhost'&&listen(n,port)&&listen(n,port).kind==='mqtt'?{node:n}:brokerFind(n,host_,port);if(ln.err){P('Error: Connection '+(ln.err==='refused'?'refused.':'timed out.'),'l-E');break;}P('(odběr '+t+' po dobu '+wt+' s…)','l-C');
         const cl={id:'sub-'+uid(''),subs:[],onMessage:(tp,pl)=>P(tp+' '+pl)};brokerConnect(ln.node.id,cl);brokerSubscribe(ln.node.id,cl,t);await sim.sleep(wt*1000);brokerDisconnect(ln.node.id,cl.id);P('(konec odběru)','l-C');break;}
-      default:P(cmd+': příkaz nenalezen (zkus „help“)','l-E');}}catch(e){P('chyba: '+e.message,'l-E');}};
+      default:if(!(await extraCmd(n,cmd,a,P)))P(cmd+': příkaz nenalezen (zkus „help“)','l-E');}}catch(e){P('chyba: '+e.message,'l-E');}};
   inpEl.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=inpEl.value;inpEl.value='';run(v);}else if(e.key==='ArrowUp'){if(hi>0)inpEl.value=R.hist[--hi]||'';e.preventDefault();}else if(e.key==='ArrowDown'){hi=Math.min(R.hist.length,hi+1);inpEl.value=R.hist[hi]||'';e.preventDefault();}});
   w.append(out,h('div',{class:'tin'},h('span',{},user+'@'+host()+':~$'),inpEl));setTimeout(()=>inpEl.focus(),30);return w;}
 function tokenize(s){const r=[];let cur='',q=null,has=false;for(const c of s){if(q){if(c===q)q=null;else cur+=c;}else if(c==='"'||c==="'"){q=c;has=true;}else if(/\s/.test(c)){if(cur||has){r.push(cur);cur='';has=false;}}else cur+=c;}if(cur||has)r.push(cur);return r;}
@@ -1318,10 +1466,11 @@ function mqttView(n){const w=h('div',{class:'ib'});const B=BR(n.id);const client
 function webView(n){const f=fwOf(n.id);const w=h('div',{class:'ib'});const box=h('div');w.append(h('div',{class:'note'},h('div',{},h('b',{},'Web server zařízení'),h('p',{},'Náhled stránky, kterou by vrátilo ESP na http://IP/ (aktualizuje se živě).'))),box);let last='';
   w._pump=()=>{if(!f.running||!f.cfg.web_server||!f.wifi.ok){if(last!=='x'){last='x';box.replaceChildren(h('div',{class:'empty'},'Web server neběží (chybí sekce web_server: nebo Wi‑Fi).'));}return;}
     const r=f.webHandler({method:'GET',path:'/',qs:'',query:{},headers:{},body:'',srcIp:'ui',srcName:'ui',silent:true});f.logs.pop();const ui=JSON.parse(r.headers['x-esp-ui']);const s=JSON.stringify(ui);if(s===last)return;last=s;
-    box.replaceChildren(h('div',{class:'wui'},h('h2',{},ui.title),...ui.items.map(x=>h('div',{class:'r'},h('span',{},x.name),h('span',{},x.kind==='sensor'||x.kind==='binary_sensor'?x.state+(x.unit?' '+x.unit:''):h('button',{class:'btn sm',style:'background:#eee;color:#111;border-color:#ccc',onclick:()=>{const e=f.entList().find(q=>q.oid===x.oid&&q.kind===x.kind);e&&f.cmd(e,'toggle');}},x.state)))),h('div',{style:'color:#888;font-size:11px;margin-top:6px'},'esphome v'+ESPHOME_VER+', web_server')));};return w;}
+    box.replaceChildren(h('div',{class:'wui'},h('h2',{},ui.title),...ui.items.map(x=>h('div',{class:'r'},h('span',{},x.name),h('span',{},x.kind==='sensor'||x.kind==='binary_sensor'||x.kind==='text_sensor'?x.state+(x.unit?' '+x.unit:''):h('button',{class:'btn sm',style:'background:#eee;color:#111;border-color:#ccc',onclick:()=>{const e=f.entList().find(q=>q.oid===x.oid&&q.kind===x.kind);e&&f.cmd(e,x.kind==='button'?'press':'toggle');}},x.kind==='button'?'Stisknout':x.state)))),h('div',{style:'color:#888;font-size:11px;margin-top:6px'},'esphome v'+ESPHOME_VER+', web_server')));};return w;}
 function propsFor(n){return n.type==='esp'?espProps(n):n.type==='router'?routerProps(n):isNet(n)?netProps(n):periphProps(n);}
 function tabsFor(n){if(n.type==='esp')return[['cfg','YAML konfigurace'],['log','Logy'],['ent','Entity'],['web','Web UI'],['pin','Piny'],['props','Vlastnosti']];
-  if(n.type==='router')return[['props','Vlastnosti']];if(n.type==='pc'||n.type==='rpi'){const t=[['term','Terminál'],['gotify','Gotify'],['props','Vlastnosti']];if(n.props.services.mqtt.on)t.splice(2,0,['mqtt','MQTT']);return t;}return[['props','Vlastnosti']];}
+  if(n.type==='router')return[['props','Vlastnosti']];if(n.type==='rpi'){const t=[['term','Terminál'],['dash','Dashboard'],['rules','Automatizace'],['chart','Grafy'],['gotify','Gotify']];if(n.props.services.mqtt.on)t.push(['mqtt','MQTT']);t.push(['props','Vlastnosti']);return t;}
+  if(n.type==='pc'){const t=[['term','Terminál'],['gotify','Gotify'],['props','Vlastnosti']];if(n.props.services.mqtt.on)t.splice(2,0,['mqtt','MQTT']);return t;}return[['props','Vlastnosti']];}
 function buildInspector(force){const s=sel;
   if(!s){insp.hidden=true;return;}insp.hidden=false;
   if(s.kind==='wire'){insp.replaceChildren(h('div',{class:'ih'},h('div',{class:'ic',html:ico('router')}),h('div',{style:'flex:1'},h('b',{},'Vodič'))),wireView(s.id));return;}
@@ -1331,10 +1480,80 @@ function buildInspector(force){const s=sel;
   const tb=h('div',{class:'tabs'},tabs.map(([id,l])=>{const b=h('button',{class:'tab'+(id===cur?' act':''),onclick:()=>{tabState[k]=id;buildInspector(true);}},l);return b;}));
   let body;logFw=null;
   if(n.type==='esp'){body=cur==='cfg'?yamlEditor(n):cur==='log'?logView(n):cur==='ent'?entitiesView(n):cur==='web'?webView(n):cur==='pin'?pinsView(n):propsFor(n);if(cur==='cfg')body.className='ib flush',body.style.cssText='display:flex;flex-direction:column;flex:1;min-height:0';if(cur==='log')body.className='ib flush';}
-  else if(cur==='term'){body=termView(n);}else if(cur==='gotify')body=gotifyView(n);else if(cur==='mqtt')body=mqttView(n);else body=propsFor(n);
+  else if(cur==='term'){body=termView(n);}else if(cur==='gotify')body=gotifyView(n);else if(cur==='mqtt')body=mqttView(n);else if(cur==='dash')body=dashView(n);else if(cur==='rules')body=rulesView(n);else if(cur==='chart')body=chartView(n);else body=propsFor(n);
   if(cur==='term'||cur==='log'){body.className=(body.className||'')+' ib flush';}
   insp.replaceChildren(head,tb,body);insp._body=body;if(body._pump)body._pump();}
 function pumpInspector(){const b=insp._body;if(b&&b._pump&&!insp.hidden)b._pump();}
+/* ================= Raspberry Pi: foto, dashboard, automatizace, grafy, příkazy ================= */
+function photoSec(n){const P=n.props;const img=h('img',{src:P.photo||PI_SVG,alt:'',style:'width:130px;height:85px;object-fit:cover;border-radius:7px;border:1px solid var(--line)'});
+  const f=h('input',{type:'file',accept:'image/*',hidden:true});f.addEventListener('change',e=>{const fl=e.target.files[0];if(!fl)return;resizePhoto(fl,u=>{P.photo=u;img.src=u;NE[n.id].upd();save();});e.target.value='';});
+  return h('div',{class:'sec'},h('h5',{},'Fotka zařízení (260×170 px)'),h('div',{class:'ctl'},img,h('button',{class:'btn',onclick:()=>f.click()},'Nahrát fotku'),h('button',{class:'btn ghost',onclick:()=>{P.photo=null;img.src=PI_SVG;NE[n.id].upd();save();}},'Odebrat'),f),
+    h('small',{style:'color:var(--dim)'},'Obrázek se ořízne na poměr 260×170 a uloží do scény (je součástí exportu). Stejně funguje klik na fotku přímo na kartě.'));}
+function dashView(n){const w=h('div',{class:'ib'});const holder=h('div',{style:'display:flex;flex-direction:column;gap:12px'});
+  w.append(h('div',{class:'note'},h('div',{},h('b',{},'Domácí dashboard'),h('p',{},'Entity se objeví samy z MQTT zpráv ESP (sekce mqtt: v jejich YAML). Přepínače posílají příkaz zpět přes broker.'))),holder);
+  let sig='',cells={};
+  w._pump=()=>{const sv=n.props.services.mqtt;const B=BR(n.id);
+    if(!sv.on||!devUp(n)){if(sig!=='off'){sig='off';cells={};holder.replaceChildren(h('div',{class:'empty'},'MQTT broker je vypnutý (Vlastnosti → MQTT broker) nebo zařízení není v síti.'));}return;}
+    const groups={};for(const[t,m]of B.last){const mm=/^(.+)\/(sensor|binary_sensor|text_sensor|switch|light)\/([^\/]+)\/state$/.exec(t);if(!mm)continue;(groups[mm[1]]=groups[mm[1]]||[]).push({kind:mm[2],id:mm[3],topic:t,val:m.p});}
+    const names=Object.keys(groups).sort();const s2=names.map(g=>g+':'+groups[g].map(e=>e.kind+e.id).sort().join(',')).join('|')||'none';
+    if(s2!==sig){sig=s2;cells={};
+      if(!names.length){holder.replaceChildren(h('div',{class:'empty'},'Zatím žádná data. Přidej do YAML ESP sekci mqtt: s broker: '+n.props.ip));return;}
+      holder.replaceChildren(...names.map(g=>{const badge=h('span',{class:'badge'});cells['st:'+g]=badge;
+        const rows=groups[g].sort((a,b)=>a.id.localeCompare(b.id)).map(e=>{const v=h('span',{class:'v'});cells[e.topic]=v;const ctl=h('span',{class:'ctl'});
+          if(e.kind==='switch'||e.kind==='light')ctl.append(h('button',{class:'btn sm',onclick:()=>{const cur=(B.last.get(e.topic)||{}).p||'';const on=e.kind==='light'?/"ON"/.test(cur):cur==='ON';brokerPublish(n.id,g+'/'+e.kind+'/'+e.id+'/command',on?'OFF':'ON',{from:'dashboard'});}},'Přepnout'));
+          return h('div',{class:'ent'},h('span',{class:'badge'},e.kind.replace('_',' ')),h('div',{class:'n'},h('b',{},e.id.replace(/_/g,' ')),h('small',{},e.topic)),ctl,v);});
+        return h('div',{class:'sec'},h('h5',{},g,badge),...rows);}));}
+    for(const g of names){const bd=cells['st:'+g];if(bd){const st=B.last.get(g+'/status');bd.textContent=st?st.p:'?';bd.className='badge '+(st&&st.p==='online'?'on':'err');}
+      for(const e of groups[g]){const c=cells[e.topic];if(!c)continue;let t=e.val;if(e.kind==='light'){try{const j=JSON.parse(t);t=j.state+(j.state==='ON'&&j.brightness!=null?' · '+Math.round(j.brightness/2.55)+' %':'');}catch(x){}}if(c.textContent!==t)c.textContent=t;}}};
+  return w;}
+const OPS=[['<','je menší než'],['>','je větší než'],['==','se rovná'],['!=','nerovná se'],['contains','obsahuje'],['any','přijde jakákoli zpráva']];
+function rulesView(n){const P=n.props;P.rules=P.rules||[];const w=h('div',{class:'ib'});const list=h('div',{style:'display:flex;flex-direction:column;gap:10px'});const infos=new Map();
+  const ri=(rule,key,ph,type)=>{const i=h('input',{class:'inp'+(key==='topic'||key==='target'||key==='payload'?' mono':''),type:type||'text',value:rule[key]??'',placeholder:ph||''});i.addEventListener('input',()=>{rule[key]=type==='number'?+i.value:i.value;save();});return i;};
+  const draw=()=>{infos.clear();list.replaceChildren(...(P.rules.length?P.rules.map(rule=>{const info=h('small',{style:'color:var(--dim)'});infos.set(rule,info);
+    return h('div',{class:'sec'},h('h5',{},h('span',{style:'display:flex;gap:9px;align-items:center'},tog(rule.on,v=>{rule.on=v;NE[n.id].upd();save();}),'Pravidlo'),h('button',{class:'btn sm ghost danger',onclick:()=>{P.rules=P.rules.filter(x=>x!==rule);draw();NE[n.id].upd();save();}},'Smazat')),
+      fld('KDYŽ přijde zpráva na téma',ri(rule,'topic','dum/kuchyn/sensor/teplota/state'),'Lze použít + a # (např. dum/+/binary_sensor/pohyb/state).'),
+      h('div',{class:'row2'},fld('a hodnota',sel_(OPS,rule.op,v=>{rule.op=v;save();})),fld('porovnat s',ri(rule,'val','17'))),
+      h('div',{class:'row2'},fld('PAK',sel_([['http','odeslat HTTP požadavek'],['mqtt','publikovat MQTT zprávu']],rule.act,v=>{rule.act=v;draw();save();})),fld('Odezva (s) mezi spuštěními',ri(rule,'cool','2','number'))),
+      fld(rule.act==='mqtt'?'Téma':'URL (např. Gotify na PC)',ri(rule,'target',rule.act==='mqtt'?'dum/kuchyn/switch/topeni/command':'http://10.0.1.32:80/message?token=…')),
+      fld(rule.act==='mqtt'?'Zpráva':'Tělo požadavku (JSON)',ri(rule,'payload',rule.act==='mqtt'?'ON':'{"title":"…","message":"{{value}}"}'),'Zástupné znaky: {{value}} a {{topic}}.'),info);}):[h('div',{class:'empty'},'Zatím žádná pravidla.')]));};
+  draw();
+  const add=h('div',{class:'ctl'},h('button',{class:'btn pri',onclick:()=>{P.rules.push({id:uid('r'),on:true,topic:'',op:'>',val:'',act:'mqtt',target:'',payload:'ON',cool:5});draw();save();}},'Přidat pravidlo'),
+    h('button',{class:'btn',onclick:()=>{P.rules.push({id:uid('r'),on:true,topic:'dum/kuchyn/binary_sensor/pohyb/state',op:'==',val:'ON',act:'http',method:'POST',target:'http://10.0.1.32:80/message?token=simulace',payload:'{"title":"Pohyb","message":"PIR v kuchyni: {{value}}"}',cool:10});draw();NE[n.id].upd();save();}},'Přidat vzor: pohyb → Gotify'));
+  w.append(h('div',{class:'note'},h('div',{},h('b',{},'Automatizace (jako Node-RED)'),h('p',{},'Pravidla se vyhodnocují na každou zprávu, která projde MQTT brokerem tohoto zařízení. Broker musí být zapnutý.'))),add,list);
+  w._pump=()=>{for(const[r,i]of infos){const t=r.count?'Spuštěno '+r.count+'× · naposledy '+fmtClock(r.last)+(r.lastRes?' · '+r.lastRes:''):'Zatím nespuštěno.';if(i.textContent!==t)i.textContent=t;}};return w;}
+const chartSel={};
+function chartView(n){const w=h('div',{class:'ib'});const B=BR(n.id);const holder=h('div');let tsig='';
+  const sel=h('select',{class:'sel',style:'width:100%','aria-label':'Téma'});sel.addEventListener('change',()=>{chartSel[n.id]=sel.value;draw();});
+  let W=15*60000;const win=sel_([[5*60000,'posledních 5 min'],[15*60000,'posledních 15 min'],[3600000,'poslední hodina'],[6*3600000,'posledních 6 h'],[1e12,'vše']],W,v=>{W=+v;draw();});
+  w.append(h('div',{class:'note'},h('div',{},h('b',{},'Historie hodnot z MQTT'),h('p',{},'Broker ukládá číselné zprávy. Pro delší časovou osu zvyš rychlost simulace (např. 60×).'))),h('div',{class:'row2'},fld('Téma',sel),fld('Okno',win)),holder);
+  function draw(){const t=sel.value;const a=(B.hist[t]||[]).filter(p=>p.t>=sim.clock-W);if(!t){holder.replaceChildren(h('div',{class:'empty'},'Zatím žádné číselné zprávy. Zapni MQTT na ESP (mqtt: broker: '+n.props.ip+').'));return;}
+    if(a.length<2){holder.replaceChildren(h('div',{class:'empty'},'Málo dat v tomto okně ('+a.length+' bodů).'));return;}
+    const t0=a[0].t,t1=a[a.length-1].t;let mn=Math.min(...a.map(p=>p.v)),mx=Math.max(...a.map(p=>p.v));if(mx-mn<1){const c=(mx+mn)/2;mn=c-.5;mx=c+.5;}const pd=(mx-mn)*.12;mn-=pd;mx+=pd;
+    const Wd=460,Ht=220,L=44,Rr=12,T=14,Bm=28;const X=x=>L+(x-t0)/Math.max(1,t1-t0)*(Wd-L-Rr),Y=y=>T+(1-(y-mn)/(mx-mn))*(Ht-T-Bm);
+    let g='';for(let i=0;i<=4;i++){const v=mn+(mx-mn)*i/4,y=Y(v);g+='<line x1="'+L+'" x2="'+(Wd-Rr)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)"/><text x="'+(L-6)+'" y="'+(y+3.5)+'" text-anchor="end" font-size="10" fill="var(--muted)" font-family="var(--mono)">'+v.toFixed(Math.abs(mx-mn)<10?1:0)+'</text>';}
+    const pts=a.map(p=>X(p.t).toFixed(1)+','+Y(p.v).toFixed(1)).join(' ');const last=a[a.length-1];
+    g+='<polygon points="'+L+','+(Ht-Bm)+' '+pts+' '+X(t1)+','+(Ht-Bm)+'" fill="var(--gd)"/><polyline points="'+pts+'" fill="none" stroke="var(--g)" stroke-width="2" stroke-linejoin="round"/><circle cx="'+X(last.t)+'" cy="'+Y(last.v)+'" r="4" fill="var(--g)"/>'+
+      '<text x="'+L+'" y="'+(Ht-8)+'" font-size="10" fill="var(--muted)" font-family="var(--mono)">'+fmtClock(t0)+'</text><text x="'+(Wd-Rr)+'" y="'+(Ht-8)+'" text-anchor="end" font-size="10" fill="var(--muted)" font-family="var(--mono)">'+fmtClock(t1)+'</text>';
+    const vals=a.map(p=>p.v);holder.replaceChildren(h('div',{class:'sec'},h('div',{class:'wrapx'},h('div',{html:'<svg viewBox="0 0 '+Wd+' '+Ht+'" width="100%" style="min-width:320px;display:block" role="img" aria-label="Graf '+esc(t)+'">'+g+'</svg>'})),
+      h('div',{class:'row2'},h('div',{class:'kv'},h('span',{},'Aktuální'),h('b',{},last.v)),h('div',{class:'kv'},h('span',{},'Min / max / průměr'),h('b',{},Math.min(...vals)+' / '+Math.max(...vals)+' / '+(vals.reduce((x,y)=>x+y,0)/vals.length).toFixed(1))))));}
+  w._pump=()=>{const topics=Object.keys(B.hist).sort();const s=topics.join('|');if(s!==tsig){tsig=s;const keep=chartSel[n.id]&&topics.includes(chartSel[n.id])?chartSel[n.id]:(topics.find(x=>/teplot|temp/i.test(x))||topics[0]||'');sel.replaceChildren(...topics.map(x=>h('option',{value:x,selected:x===keep},x)));sel.value=keep;chartSel[n.id]=keep;}
+    const k=(B.hist[sel.value]||[]).length+':'+Math.floor(sim.clock/5000);if(w._k!==k){w._k=k;draw();}};
+  return w;}
+const macOf=nd=>nd.props.mac||('B8:27:EB:'+[...nd.id].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7).toString(16).padStart(8,'0').slice(0,6).replace(/(..)(..)(..)/,'$1:$2:$3').toUpperCase());
+async function extraCmd(n,cmd,a,P){const R=rt(n.id);const sys=R.sys||{cpu:5,temp:45,ram:20};
+  switch(cmd){
+    case'uptime':{const s=Math.floor((sim.t-(R.sysBoot||0))/1000);P(' '+fmtClock(sim.clock)+' up '+pad(Math.floor(s/3600))+':'+pad(Math.floor(s/60)%60)+', 1 user, load average: '+(sys.cpu/100*1.2).toFixed(2)+', '+(sys.cpu/100).toFixed(2)+', '+(sys.cpu/120).toFixed(2));return true;}
+    case'free':{const tot=n.type==='rpi'?906:15900;const used=Math.round(tot*(sys.ram||20)/100);P('               total        used        free\nMem:          '+tot+'Mi        '+used+'Mi        '+(tot-used)+'Mi');return true;}
+    case'df':P('Filesystem      Size  Used Avail Use% Mounted on\n/dev/root        29G  4.1G   24G  15% /\ntmpfs           453M     0  453M   0% /dev/shm');return true;
+    case'vcgencmd':if(n.type!=='rpi')return false;if(a[0]==='measure_temp')P("temp="+(sys.temp||45).toFixed(1)+"'C");else if(a[0]==='get_throttled')P('throttled=0x0');else P('použití: vcgencmd measure_temp | get_throttled');return true;
+    case'systemctl':{if(a[0]!=='status'||!a[1]){P('použití: systemctl status <mosquitto|gotify|ssh>');return true;}const nm=a[1].replace(/\.service$/,'');const sv=n.props.services;const map={mosquitto:sv.mqtt.on,gotify:sv.gotify.on,ssh:n.type==='rpi',apache2:sv.echo.on};if(!(nm in map)){P('Unit '+nm+'.service could not be found.','l-E');return true;}
+      P('● '+nm+'.service\n     Active: '+(map[nm]?'active (running)':'inactive (dead)'),map[nm]?'l-I':'l-W');return true;}
+    case'scan':case'arp-scan':case'nmap':{P('Skenuji podsíť…','l-C');await sim.sleep(700);const r=routerOf(n);if(!r){P('žádná síť','l-E');return true;}
+      const rows=[r,...S.nodes.filter(x=>isNet(x)&&x!==n&&x!==r&&devUp(x)&&routerOf(x)===r)];P('IP adresa        MAC                Název');rows.forEach(x=>P((devIp(x)||r.props.ip).padEnd(16)+' '+macOf(x).padEnd(18)+' '+(hostnameOf(x)||x.props.name)));P(rows.length+' zařízení nalezeno','l-C');return true;}
+    case'nc':{const args=a.filter(x=>!x.startsWith('-'));if(args.length<2){P('použití: nc -zv <host> <port>');return true;}const loc=locate(n,args[0]);const port=+args[1];
+      if(loc.dns){P('nc: getaddrinfo: Name or service not known','l-E');return true;}if(loc.unreachable){await sim.sleep(2000);P('nc: connect to '+args[0]+' port '+port+' (tcp) timed out','l-E');return true;}
+      const nd=loc.node||n;const ok=loc.external||(nd&&listen(nd,port));P(ok?'Connection to '+args[0]+' '+port+' port [tcp] succeeded!':'nc: connect to '+args[0]+' port '+port+' (tcp) failed: Connection refused',ok?'l-I':'l-E');return true;}
+  }return false;}
 /* ================= hlavní smyčka, dialogy, start ================= */
 const UI={
   gotifyToast(node,m){toast('🔔 '+(m.title||'Gotify'),m.message+' · '+node.props.name);const e=NE[node.id];e&&e.upd();},
@@ -1347,14 +1566,19 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
 function secretsModal(){const rows=h('div',{style:'display:flex;flex-direction:column;gap:8px'});const draw=()=>{rows.replaceChildren(...Object.keys(S.secrets).map(k=>{const v=h('input',{class:'inp',value:S.secrets[k]});v.addEventListener('input',()=>{S.secrets[k]=v.value;save();});return h('div',{style:'display:grid;grid-template-columns:150px 1fr auto;gap:8px;align-items:center'},h('code',{},k),v,h('button',{class:'btn sm ghost',onclick:()=>{delete S.secrets[k];draw();save();}},'✕'));}));};draw();
   const nk=h('input',{class:'inp',placeholder:'nový_klíč'});modal('secrets.yaml',h('div',{style:'display:flex;flex-direction:column;gap:12px'},h('p',{style:'margin:0;color:var(--muted)'},'Hodnoty pro ',h('code',{},'!secret klíč'),' v YAML. Wi‑Fi údaje musí odpovídat SSID a heslu routeru, jinak se ESP nepřipojí.'),rows,h('div',{style:'display:flex;gap:8px'},nk,h('button',{class:'btn',onclick:()=>{const k=slug(nk.value);if(k&&!(k in S.secrets)){S.secrets[k]='';draw();nk.value='';save();}}},'Přidat'))),h('button',{class:'btn pri',onclick:()=>{closeModal();S.nodes.filter(n=>n.type==='esp').forEach(n=>UI.rebootNode(n.id));toast('Secrets uloženy','ESP se restartují.');}},'Uložit a restartovat ESP'));}
 function helpModal(){modal('Nápověda',h('div',{html:`<h4>Ovládání</h4><ul><li>Prvky přidáš kliknutím nebo přetažením z levé palety. Tažením za hlavičku je přesuneš.</li><li>Spojení vytvoříš tažením z <b>pravého kolečka</b> uzlu na jiný uzel: router → ESP/PC/RPi (Wi‑Fi nebo Ethernet), ESP → senzor/LED/relé, relé → spotřebič.</li><li>Vodič smažeš kliknutím na něj a klávesou Del. Uzel kliknutím vybereš a otevře se jeho editor vpravo.</li></ul>
-<h4>ESPHome YAML</h4><ul><li>Každé ESP má záložku <b>YAML konfigurace</b>. <code>Ctrl+Enter</code> nebo „Nahrát a spustit“ konfiguraci zkompiluje a ESP restartuje. Chyby se ukazují po řádcích.</li><li>Podporováno: <code>esphome, esp8266, wifi (+manual_ip), logger, api, ota, web_server, mqtt, http_request, sensor (dht, adc, uptime, wifi_signal, template), binary_sensor (gpio, status, template), switch (gpio, output, template, restart), output (gpio, esp8266_pwm), light (monochromatic, binary), interval, script, status_led</code>.</li><li>Akce: <code>http_request.get/post, switch/light/output.*, delay, if, repeat, wait_until, lambda, logger.log, mqtt.publish, script.execute</code>. Lambdy jsou JavaScript s <code>id(x).state</code> a <code>ESP_LOGD</code>; <code>!secret</code> a <code>\${substituce}</code> fungují.</li><li>Piny: <code>D0–D8, A0</code> nebo <code>GPIO0–16</code>. Prvek na plátně musí být zapojený na stejný pin, jinak ESP čte prázdný vstup.</li></ul>
+<h4>ESPHome YAML</h4><ul><li>Každé ESP má záložku <b>YAML konfigurace</b>. <code>Ctrl+Enter</code> nebo „Nahrát a spustit“ konfiguraci zkompiluje a ESP restartuje. Chyby se ukazují po řádcích.</li><li>Podporováno: <code>esphome, esp8266, wifi (+manual_ip), logger, api, ota, web_server, mqtt, http_request, sensor (dht, adc, uptime, wifi_signal, template), binary_sensor (gpio, status, template), switch (gpio, output, template, restart), output (gpio, esp8266_pwm), light (monochromatic, binary, status_led), text_sensor (wifi_info, version, template), button (restart, template), interval, script, status_led</code>.</li><li>Akce: <code>http_request.get/post, switch/light/output.*, delay, if, repeat, wait_until, lambda, logger.log, mqtt.publish, script.execute</code>. Lambdy jsou JavaScript s <code>id(x).state</code> a <code>ESP_LOGD</code>; <code>!secret</code> a <code>\${substituce}</code> fungují.</li><li>Piny: <code>D0–D8, A0</code> nebo <code>GPIO0–16</code>. Prvek na plátně musí být zapojený na stejný pin, jinak ESP čte prázdný vstup.</li></ul>
 <h4>Síť</h4><ul><li>Všechna zařízení musí být v jedné podsíti routeru. ESP získá IP z DHCP (od adresy v routeru) nebo ze <code>wifi.manual_ip</code>.</li><li>Počítač a Raspberry Pi mají terminál (<code>ping, curl, mosquitto_pub/sub</code>) a služby Gotify, MQTT broker a HTTP server. Správný token a IP v URL ověřuje simulace stejně jako skutečný server (401, 404, timeout, connection refused…).</li></ul>
-<h4>Prostředí</h4><ul><li>Každá místnost má teplotu, vlhkost a světlo. Topidlo ohřívá, ventilátor chladí, konvice zvlhčuje, žárovka svítí – a DHT11/LDR to změří. Panel „Prostředí“ umožňuje hodnoty měnit.</li></ul>`}),h('button',{class:'btn pri',onclick:closeModal},'Rozumím'));}
+<h4>Raspberry Pi</h4><ul><li>Fotka 260×170: klikni na obrázek na kartě nebo použij Vlastnosti. Na kartě je i CPU, teplota SoC a RAM.</li><li><b>Dashboard</b> sbírá entity z MQTT, <b>Automatizace</b> jsou pravidla „když téma … pak HTTP/MQTT“, <b>Grafy</b> ukazují historii číselných hodnot.</li><li>Terminál: <code>uptime, free, df, systemctl status, scan, nc -zv, vcgencmd measure_temp</code>. Každé ESP má na kartě tlačítko BTN (pin ve Vlastnostech, výchozí D2/GPIO4) a vestavěnou LED na GPIO2.</li></ul>
+<h4>Prostředí</h4><ul><li>Umístění <b>Venku</b> (nastavíš u ESP) měří počasí s denním cyklem, oblačností a vlhkostí z panelu Prostředí. DHT11 pod 0 °C ukazuje 0.</li><li>Každá místnost má teplotu, vlhkost a světlo. Topidlo ohřívá, ventilátor chladí, konvice zvlhčuje, žárovka svítí – a DHT11/LDR to změří. Panel „Prostředí“ umožňuje hodnoty měnit.</li></ul>`}),h('button',{class:'btn pri',onclick:closeModal},'Rozumím'));}
 function envPanel(){const p=$('#envp');if(!p.hidden){p.hidden=true;return;}p.hidden=false;const E=S.env;const bind=(R,k,min,max,step,unit,base)=>{const o=h('output',{},'');const i=h('input',{type:'range',min,max,step,value:R[base||k]});const upd=()=>{o.textContent=(+R[k]).toFixed(step<1?1:0)+unit;};i.addEventListener('input',()=>{R[base||k]=+i.value;if(k==='temp'||k==='hum')R[k]=+i.value;upd();save();});upd();p._live.push(()=>{if(document.activeElement!==i){i.value=R[k==='luxTotal'?'lux':k];}upd();});return h('div',{class:'erow'},h('span',{},{temp:'Teplota',hum:'Vlhkost',luxTotal:'Světlo'}[k]),i,o);};
   p._live=[];p.replaceChildren(h('h3',{},'Prostředí',h('button',{class:'btn sm ghost',onclick:()=>{p.hidden=true;}},'✕')),
     h('div',{class:'erow'},h('span',{},'Venku'),(()=>{const i=h('input',{type:'range',min:-25,max:38,step:1,value:E.outside}),o=h('output',{},E.outside+' °C');i.addEventListener('input',()=>{E.outside=+i.value;o.textContent=i.value+' °C';save();});return[i,o];})()),
     h('div',{class:'lbl',style:'margin:6px 0'},h('span',{},'Lidé procházejí (PIR)'),tog(E.autoPeople,v=>{E.autoPeople=v;save();})),
-    ...ROOMS.map(r=>{const R=E.rooms[r];return h('div',{class:'room'},h('b',{},r),bind(R,'temp',0,40,.5,' °C'),bind(R,'hum',10,95,1,' %','humBase'),(()=>{const o=h('output',{},'');const i=h('input',{type:'range',min:0,max:1000,step:10,value:R.lux});i.addEventListener('input',()=>{R.lux=+i.value;save();});p._live.push(()=>{o.textContent=Math.round(R.luxTotal)+' lx';});return h('div',{class:'erow'},h('span',{},'Světlo'),i,o);})());}),
+    h('div',{class:'lbl',style:'margin:6px 0'},h('span',{},'Denní cyklus (slunce, teplota)'),tog(E.cycle!==false,v=>{E.cycle=v;save();})),
+    (()=>{const mk=(label,key,min,max,step,unit)=>{const o=h('output',{},'');const i=h('input',{type:'range',min,max,step,value:E[key]});const u=()=>{o.textContent=(+E[key]).toFixed(step<1?2:0)+unit;};i.addEventListener('input',()=>{E[key]=+i.value;u();save();});u();return h('div',{class:'erow'},h('span',{},label),i,o);};return h('div',{},mk('Vlhkost','outsideHum',20,100,1,' %'),mk('Oblačno','cloud',0,1,.05,''));})(),
+    (()=>{const o=h('output',{style:'text-align:left'},'');p._live.push(()=>{const R=E.rooms.Venku;o.textContent=R.temp.toFixed(1)+' °C · '+Math.round(R.hum)+' % · '+Math.round(R.luxTotal)+' lx';});return h('div',{class:'erow',style:'grid-template-columns:62px 1fr'},h('span',{},'Teď venku'),o);})(),
+    
+    ...ROOMS.filter(r=>r!=='Venku').map(r=>{const R=E.rooms[r];return h('div',{class:'room'},h('b',{},r),bind(R,'temp',0,40,.5,' °C'),bind(R,'hum',10,95,1,' %','humBase'),(()=>{const o=h('output',{},'');const i=h('input',{type:'range',min:0,max:1000,step:10,value:R.lux});i.addEventListener('input',()=>{R.lux=+i.value;save();});p._live.push(()=>{o.textContent=Math.round(R.luxTotal)+' lx';});return h('div',{class:'erow'},h('span',{},'Světlo'),i,o);})());}),
     h('small',{style:'color:var(--dim)'},'Posuvník nastaví aktuální hodnotu; místnost se pak vyvíjí podle venku a spotřebičů.'));}
 function exportScene(){S.view=view;const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const u=URL.createObjectURL(b);const a=h('a',{href:u,download:'esp-home-lab.json'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);
   const ta=h('textarea',{class:'inp mono',rows:10,readonly:true});ta.value=JSON.stringify(S);modal('Export scény',h('div',{style:'display:flex;flex-direction:column;gap:8px'},h('p',{style:'margin:0;color:var(--muted)'},'Pokud se soubor nestáhl (omezení náhledu), zkopíruj JSON níže a ulož ho ručně. Import přijímá soubor .json.'),ta,h('button',{class:'btn',onclick:()=>{ta.select();navigator.clipboard&&navigator.clipboard.writeText(ta.value).then(()=>toast('Zkopírováno'),()=>{});}},'Kopírovat')),h('button',{class:'btn',onclick:closeModal},'Zavřít'));}
