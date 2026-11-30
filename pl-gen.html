@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generátor pracovního listu – ESP Home Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#101116;--panel:#1a1c23;--p2:#20222a;--p3:#292c36;--line:#2a2d38;--l2:#383c4a;--fg:#e7e9ee;--mut:#8d93a3;--g:#2fd27a;--err:#ff6370}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:13px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;display:flex;overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
+#ctl{width:380px;flex:none;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+#ctl h1{font-size:15px;margin:0}#ctl h3{margin:0 0 6px;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:7px;border:1px solid var(--l2);background:var(--p2);font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--p3)}.btn.pri{background:var(--g);border-color:var(--g);color:#06210f;font-weight:600}.btn.sm{padding:2px 8px;font-size:12px}
+.inp{width:100%;background:var(--bg);border:1px solid var(--l2);border-radius:7px;padding:6px 9px;min-width:0}
+.inp:focus{border-color:var(--g);outline:none}textarea.inp{resize:vertical;min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.f{display:flex;flex-direction:column;gap:3px}.f>span{font-size:11.5px;color:var(--mut);font-weight:600}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.row{display:flex;gap:6px;align-items:center}
+.card{background:var(--p2);border:1px solid var(--line);border-radius:9px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.il{display:flex;flex-direction:column;gap:5px}.it{display:flex;gap:6px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:4px 6px}
+.it img,.it .th{width:34px;height:34px;object-fit:cover;border-radius:4px;flex:none;background:#fff}.it .th{display:grid;place-items:center;color:#222;font-size:10px}
+.it span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+small{color:var(--mut)}#msg{color:var(--g);min-height:1.2em}
+#view{flex:1;min-width:0;overflow:auto;background:#3a3d46;padding:24px;display:flex;justify-content:center;align-items:flex-start}
+#wrap{transform-origin:top center}
+.page{width:210mm;height:297mm;background:#fff;color:#000;padding:8mm 10mm 10mm;display:flex;flex-direction:column;gap:5mm;overflow:hidden;font-family:Arial,Helvetica,'Liberation Sans',sans-serif;box-shadow:0 8px 40px rgba(0,0,0,.5)}
+.hd{display:grid;grid-template-columns:19mm 1fr 19mm;gap:4mm;height:19mm;flex:none}
+.hd img{width:19mm;height:19mm;object-fit:contain}
+.ttl{border:.5mm solid #000;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;font-size:var(--tfs);line-height:1.1;padding:0 3mm;overflow:hidden}
+.top{display:flex;gap:6mm;align-items:flex-start;flex:none}
+.left{flex:none;width:92mm}.left.full{width:100%}
+.dev{border:.3mm solid #000;padding:2.5mm 3mm;font-size:var(--dfs);line-height:1.4}.dev b{display:block}.dev div{overflow-wrap:anywhere}
+.dsc{margin-top:8mm;font-size:var(--sfs);line-height:1.4}.dsc b{display:block}.dsc div{white-space:pre-wrap;overflow-wrap:anywhere}
+.photo{flex:1;min-width:0;height:80mm;display:flex;justify-content:flex-end}.photo img{max-width:100%;max-height:100%;object-fit:contain}
+.imgs{flex:1;min-height:0;display:grid;gap:3mm}.cell{min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.cell img,.cell svg{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+.cell.dg{border:.2mm solid #bbb}
+.ft{flex:none;height:17mm;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:var(--ffs);text-align:center;overflow:hidden;padding:0 4mm}
+@page{size:A4;margin:0}
+@media print{
+ html,body{height:auto;overflow:visible;background:#fff}
+ #ctl{display:none}#view{padding:0;background:#fff;display:block;overflow:visible}
+ #wrap{transform:none!important;width:auto!important;height:auto!important}.page{box-shadow:none}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style></head><body>
+<aside id="ctl">
+ <h1>Generátor pracovního listu</h1>
+ <div class="row"><label class="btn pri">Import JSON…<input type="file" id="fJson" accept="application/json,.json" hidden></label><button class="btn" id="bPrint">Stáhnout PDF</button></div>
+ <div id="msg"></div>
+ <div class="card"><h3>Texty</h3>
+  <label class="f"><span>Název práce (nahoře)</span><input class="inp" id="title" value="IoT Laboratoř D7"></label>
+  <label class="f"><span>Předmět / výstava (černý pruh dole)</span><input class="inp" id="footer" value="ApIHW3"></label>
+  <label class="f"><span>Zařízení (jeden řádek = jedno zařízení)</span><textarea class="inp" id="devices" rows="7" spellcheck="false"></textarea></label>
+  <button class="btn sm" id="bDev" style="align-self:flex-end">Obnovit seznam z JSON</button>
+  <label class="f"><span>Popis</span><textarea class="inp" id="desc" rows="5" style="font-family:inherit;font-size:13px">Tato síť představuje jednoduchou aplikaci Internetu věcí (IoT).</textarea></label>
+  <div class="r2"><label class="f"><span>Písmo názvu (pt)</span><input class="inp" type="number" id="tfs" value="26" min="12" max="48"></label><label class="f"><span>Písmo pruhu dole (pt)</span><input class="inp" type="number" id="ffs" value="34" min="12" max="60"></label></div>
+  <div class="r2"><label class="f"><span>Písmo zařízení (pt)</span><input class="inp" type="number" id="dfs" value="9.5" step=".5" min="6" max="16"></label><label class="f"><span>Písmo popisu (pt)</span><input class="inp" type="number" id="sfs" value="10" step=".5" min="6" max="16"></label></div>
+ </div>
+ <div class="card"><h3>Obrázky nahoře</h3>
+  <div class="f"><span>Hlavní foto (vpravo od seznamu)</span><div class="row"><label class="btn sm">Vybrat…<input type="file" id="fPhoto" accept="image/*" hidden></label><button class="btn sm" id="xPhoto">Odebrat</button></div></div>
+  <div class="r2"><div class="f"><span>Logo vlevo</span><div class="row"><label class="btn sm">Vybrat…<input type="file" id="fLogoL" accept="image/*" hidden></label><button class="btn sm" id="xLogoL">✕</button></div></div>
+  <div class="f"><span>Logo vpravo</span><div class="row"><label class="btn sm">Vybrat…<input type="file" id="fLogoR" accept="image/*" hidden></label><button class="btn sm" id="xLogoR">✕</button></div></div></div>
+ </div>
+ <div class="card"><h3>Obrázky dole</h3>
+  <div class="il" id="il"></div>
+  <div class="row"><label class="btn sm">Přidat obrázky…<input type="file" id="fImgs" accept="image/*" multiple hidden></label><button class="btn sm" id="bDiag">Přidat schéma z JSON</button></div>
+  <small>Schéma logického zapojení se nakreslí z JSON automaticky (fyzické zapojení se nevkládá). Pořadí obrázků změníš šipkami.</small>
+ </div>
+ <small>„Stáhnout PDF“ otevře tisk – v něm vyber <b>Uložit jako PDF</b>, papír A4, okraje žádné a zapni „Grafika na pozadí“, aby byl pruh dole černý.</small>
+</aside>
+<main id="view"><div id="wrap"><div class="page" id="page">
+ <div class="hd"><div id="lL"></div><div class="ttl" id="pTitle"></div><div id="lR"></div></div>
+ <div class="top"><div class="left" id="left"><div class="dev"><b>Zařízení:</b><div id="pDev"></div></div><div class="dsc"><b>Popis:</b><div id="pDesc"></div></div></div><div class="photo" id="pPhoto"></div></div>
+ <div class="imgs" id="pImgs"></div>
+ <div class="ft" id="pFoot"></div>
+</div></div></main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const TL={router:'Router/AP',esp:'ESP-12F',pc:'Počítač',rpi:'Raspberry Pi',ha:'Home Assistant',dht11:'DHT11',pir:'PIR',button:'Tlačítko',door:'Dveřní kontakt',ldr:'LDR',led:'LED',relay:'Relé',buzzer:'Bzučák',lamp:'Žárovka',heater:'Topidlo',fan:'Ventilátor',kettle:'Konvice'};
+const NET=['router','esp','pc','rpi','ha'],SENS=['dht11','pir','button','door','ldr'],OUTS=['led','relay','buzzer'];
+const CC=['#1a9e5c','#2180d9','#d99e0d','#e66b1a'];
+const A={scene:null,photo:null,logoL:null,logoR:null,imgs:[]};
+const P=n=>n.props||{};
+const espIp=n=>{const m=/static_ip:\s*([0-9.]+)/.exec(P(n).yaml||'');return m?m[1]:null;};
+const nodeIp=n=>n.type==='esp'?espIp(n):P(n).ip;
+function msg(t){$('#msg').textContent=t;}
+/* ---------- výchozí seznam zařízení ---------- */
+function defaultDevices(sc){const ord={router:0,pc:1,rpi:2,ha:3,esp:4};
+  const ns=sc.nodes.filter(n=>NET.includes(n.type)).sort((a,b)=>ord[a.type]-ord[b.type]||(a.y||0)-(b.y||0));const lines=[],svc=[];
+  for(const n of ns){const p=P(n),name=p.name||n.id,ip=nodeIp(n);
+    if(n.type==='router')lines.push(name+': '+ip+(p.ssid?' (SSID '+p.ssid+')':''));
+    else if(n.type==='ha')lines.push(name+': '+ip+':8123');
+    else if(n.type==='esp')lines.push(name+': '+(ip||'DHCP'));
+    else lines.push(name+': '+ip);
+    for(const [k,l] of [['mqtt','MQTT broker'],['gotify','Gotify'],['echo','HTTP server']]){const s=(p.services||{})[k];if(s&&s.on)svc.push(l+' ('+name+'): '+ip+':'+s.port);}}
+  return lines.concat(svc).join('\n');}
+/* ---------- schéma z JSON jako SVG ---------- */
+const NW=120,NH=34,GAP=38,RH=46;
+function layout(sc){const nodes=Object.fromEntries(sc.nodes.map(n=>[n.id,n]));
+  const depth=(n,g=0)=>{const p=P(n).parent;if(p&&nodes[p]&&g<6)return depth(nodes[p],g+1)+1;if(n.type==='router')return 0;return NET.includes(n.type)?1:2;};
+  const d={};sc.nodes.forEach(n=>d[n.id]=Math.min(depth(n),3));
+  const cols=[[],[],[],[]];[...sc.nodes].sort((a,b)=>(a.y||0)-(b.y||0)||(a.x||0)-(b.x||0)).forEach(n=>cols[d[n.id]].push(n));
+  const y={},c2=[],seen=new Set();
+  for(const par of cols[1])for(const ch of cols[2])if(P(ch).parent===par.id&&!seen.has(ch.id)){c2.push(ch);seen.add(ch.id);}
+  cols[2].forEach(n=>{if(!seen.has(n.id))c2.push(n);});c2.forEach((n,i)=>y[n.id]=i*RH);
+  const used=new Set();for(const n of cols[3]){let t=y[P(n).parent]||0;while(used.has(t))t+=RH;used.add(t);y[n.id]=t;}
+  let cur=null;for(const n of cols[1]){const ys=c2.filter(c=>P(c).parent===n.id).map(c=>y[c.id]);let w=ys.length?ys.reduce((a,b)=>a+b,0)/ys.length:(cur!==null?cur+RH:0);if(cur!==null)w=Math.max(w,cur+RH);cur=w;y[n.id]=w;}
+  cols[0].forEach((n,i)=>{const lk=sc.links.filter(l=>l.a===n.id||l.b===n.id).map(l=>y[l.a===n.id?l.b:l.a]).filter(v=>v!==undefined);y[n.id]=lk.length?lk.reduce((a,b)=>a+b,0)/lk.length:i*RH;});
+  const ci=[];cols.forEach((c,i)=>{if(c.length)ci.push(i);});const x={};sc.nodes.forEach(n=>x[n.id]=ci.indexOf(d[n.id])*(NW+GAP));
+  const w=ci.length*NW+(ci.length-1)*GAP,h=Math.max(0,...Object.values(y))+NH;return{nodes,x,y,w,h};}
+function diagramSVG(sc){const L=layout(sc),nodes=L.nodes,pad=14,leg=26;let s='';
+  const wire=(a,b,col,dash,label,wd)=>{const x0=L.x[a]+NW,y0=L.y[a]+NH/2,x1=L.x[b],y1=L.y[b]+NH/2,dx=Math.max(14,Math.abs(x1-x0)*.5);
+    s+='<path d="M'+x0+' '+y0+'C'+(x0+dx)+' '+y0+' '+(x1-dx)+' '+y1+' '+x1+' '+y1+'" fill="none" stroke="'+col+'" stroke-width="'+(wd||1.4)+'"'+(dash?' stroke-dasharray="4 3"':'')+'/>';
+    if(label){const mx=(x0+x1)/2,my=(y0+y1)/2,tw=label.length*4.2+6;s+='<rect x="'+(mx-tw/2)+'" y="'+(my-5.5)+'" width="'+tw+'" height="11" fill="#fff"/><text x="'+mx+'" y="'+(my+2.6)+'" text-anchor="middle" font-size="7" fill="'+col+'">'+esc(label)+'</text>';}};
+  for(const l of sc.links){if(!nodes[l.a]||!nodes[l.b])continue;const r=nodes[l.a].type==='router'?l.a:l.b,dv=r===l.a?l.b:l.a;
+    if(nodes[dv].type==='esp')wire(r,dv,'#1a9e5c',true,'Wi‑Fi');else wire(r,dv,'#2180d9',false,'Ethernet');}
+  for(const n of sc.nodes){const par=P(n).parent;if(par&&nodes[par]){if(nodes[par].type==='relay')wire(par,n.id,'#e66b1a',false,'230 V',2);else wire(par,n.id,'#5a6573',false,P(n).pin||'');}}
+  for(const n of sc.nodes){const cat=NET.includes(n.type)?0:SENS.includes(n.type)?1:OUTS.includes(n.type)?2:3,col=CC[cat],X=L.x[n.id],Y=L.y[n.id],p=P(n);
+    const ip=NET.includes(n.type)?nodeIp(n):null,sub=(TL[n.type]||n.type)+(ip?' · '+ip:(!NET.includes(n.type)&&p.pin?' · '+p.pin:''));
+    s+='<rect x="'+X+'" y="'+Y+'" width="'+NW+'" height="'+NH+'" rx="4" fill="#fff" stroke="'+col+'" stroke-width="1.4"/><rect x="'+X+'" y="'+(Y+3)+'" width="2.6" height="'+(NH-6)+'" fill="'+col+'"/>'
+     +'<text x="'+(X+7)+'" y="'+(Y+14)+'" font-size="8.2" font-weight="700" fill="#18181c">'+esc(String(p.name||n.id).slice(0,20))+'</text><text x="'+(X+7)+'" y="'+(Y+26)+'" font-size="6.6" fill="#60636e">'+esc(sub.slice(0,26))+'</text>';}
+  let lx=0;const ly=L.h+18;
+  for(const [t,c,dash,wd] of [['Ethernet','#2180d9',0,1.4],['Wi‑Fi','#1a9e5c',1,1.4],['Vodič / pin','#5a6573',0,1.4],['230 V','#e66b1a',0,2]]){
+    s+='<line x1="'+lx+'" y1="'+ly+'" x2="'+(lx+16)+'" y2="'+ly+'" stroke="'+c+'" stroke-width="'+wd+'"'+(dash?' stroke-dasharray="4 3"':'')+'/><text x="'+(lx+20)+'" y="'+(ly+2.6)+'" font-size="7" fill="#444">'+t+'</text>';lx+=20+t.length*4.2+14;}
+  const W=Math.max(L.w,lx)+2*pad,H=L.h+leg+2*pad;
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+(-pad)+' '+(-pad)+' '+W+' '+H+'" preserveAspectRatio="xMidYMid meet" font-family="Arial,Helvetica,sans-serif">'+s+'</svg>';}
+/* ---------- vykreslení listu ---------- */
+function render(){
+  const pg=$('#page').style;pg.setProperty('--tfs',($('#tfs').value||26)+'pt');pg.setProperty('--ffs',($('#ffs').value||34)+'pt');pg.setProperty('--dfs',($('#dfs').value||9.5)+'pt');pg.setProperty('--sfs',($('#sfs').value||10)+'pt');
+  $('#pTitle').textContent=$('#title').value;$('#pFoot').textContent=$('#footer').value;
+  $('#pDev').innerHTML=$('#devices').value.split('\n').filter(l=>l.trim()).map(l=>'<div>'+esc(l)+'</div>').join('');
+  const dsc=$('#desc').value.trim();$('#pDesc').textContent=dsc;$('.dsc').style.display=dsc?'':'none';
+  $('#lL').innerHTML=A.logoL?'<img src="'+A.logoL+'" alt="">':'';$('#lR').innerHTML=A.logoR?'<img src="'+A.logoR+'" alt="">':'';
+  $('#pPhoto').innerHTML=A.photo?'<img src="'+A.photo+'" alt="">':'';$('#pPhoto').style.display=A.photo?'':'none';$('#left').classList.toggle('full',!A.photo);
+  const items=A.imgs.filter(i=>i.type==='img'||(i.type==='diagram'&&A.scene)),n=items.length,box=$('#pImgs');
+  const cols=n<=1?1:n<=4?2:3;box.style.gridTemplateColumns='repeat('+cols+',1fr)';box.style.gridTemplateRows='repeat('+Math.max(1,Math.ceil(n/cols))+',1fr)';
+  box.innerHTML=items.map(i=>i.type==='diagram'?'<div class="cell dg">'+diagramSVG(A.scene)+'</div>':'<div class="cell"><img src="'+i.src+'" alt=""></div>').join('');
+  list();fitView();}
+function list(){const il=$('#il');il.innerHTML='';
+  A.imgs.forEach((i,k)=>{const d=document.createElement('div');d.className='it';
+    d.innerHTML=(i.type==='img'?'<img src="'+i.src+'" alt="">':'<div class="th">schéma</div>')+'<span>'+esc(i.type==='img'?i.name:'Schéma zapojení (z JSON)')+'</span><button class="btn sm" data-a="up">↑</button><button class="btn sm" data-a="dn">↓</button><button class="btn sm" data-a="x">✕</button>';
+    d.addEventListener('click',e=>{const a=e.target.dataset.a;if(!a)return;if(a==='x')A.imgs.splice(k,1);else{const j=k+(a==='up'?-1:1);if(j<0||j>=A.imgs.length)return;[A.imgs[k],A.imgs[j]]=[A.imgs[j],A.imgs[k]];}render();});il.append(d);});
+  if(!A.imgs.length)il.innerHTML='<small>Zatím žádné obrázky.</small>';}
+function fitView(){const v=$('#view'),w=$('#wrap'),pgw=210/25.4*96,pgh=297/25.4*96,s=Math.min(1,(v.clientWidth-48)/pgw,(v.clientHeight-48)/pgh*1.0+0);
+  const k=Math.max(.3,Math.min(1,(v.clientWidth-48)/pgw));w.style.transform='scale('+k+')';w.style.width=pgw+'px';w.style.height=(pgh*k)+'px';}
+/* ---------- načítání souborů ---------- */
+const readURL=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f);});
+function loadScene(o){if(!o||!Array.isArray(o.nodes)||!Array.isArray(o.links))throw new Error('Soubor není scéna z logického editoru (chybí nodes/links).');
+  A.scene=o;$('#devices').value=defaultDevices(o);if(!A.imgs.some(i=>i.type==='diagram'))A.imgs.unshift({type:'diagram'});render();msg('Načteno: '+o.nodes.length+' zařízení.');}
+function importText(t){try{loadScene(JSON.parse(t));}catch(e){msg('Import selhal: '+e.message);}}
+$('#fJson').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(importText);e.target.value='';};
+window.addEventListener('dragover',e=>e.preventDefault());
+window.addEventListener('drop',async e=>{e.preventDefault();for(const f of e.dataTransfer.files){if(/json/i.test(f.type)||/\.json$/i.test(f.name))importText(await f.text());else if(f.type.startsWith('image/'))A.imgs.push({type:'img',src:await readURL(f),name:f.name});}render();});
+const one=(id,key)=>{$(id).onchange=async e=>{const f=e.target.files[0];if(f){A[key]=await readURL(f);render();}e.target.value='';};};
+one('#fPhoto','photo');one('#fLogoL','logoL');one('#fLogoR','logoR');
+$('#xPhoto').onclick=()=>{A.photo=null;render();};$('#xLogoL').onclick=()=>{A.logoL=null;render();};$('#xLogoR').onclick=()=>{A.logoR=null;render();};
+$('#fImgs').onchange=async e=>{for(const f of e.target.files)A.imgs.push({type:'img',src:await readURL(f),name:f.name});e.target.value='';render();};
+$('#bDiag').onclick=()=>{if(!A.scene){msg('Nejdřív naimportuj JSON.');return;}if(!A.imgs.some(i=>i.type==='diagram'))A.imgs.unshift({type:'diagram'});render();};
+$('#bDev').onclick=()=>{if(!A.scene){msg('Nejdřív naimportuj JSON.');return;}$('#devices').value=defaultDevices(A.scene);render();};
+$('#bPrint').onclick=()=>{msg('V okně tisku zvol „Uložit jako PDF“ (A4, bez okrajů, grafika na pozadí).');setTimeout(()=>window.print(),50);};
+['title','footer','devices','desc','tfs','ffs','dfs','sfs'].forEach(id=>$('#'+id).addEventListener('input',render));
+window.addEventListener('resize',fitView);
+window.__pl={loadScene,A,render};
+render();
+</script></body></html>
