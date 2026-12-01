@@ -1423,7 +1423,7 @@ function entitiesView(n){const f=fwOf(n.id);const w=h('div',{class:'ib'});const 
   return w;}
 function pinsView(n){const w=h('div',{class:'ib'});const items=S.nodes.filter(x=>x.props.parent===n.id);
   w.append(h('div',{class:'note'},h('div',{},h('b',{},'Pin connections'),h('p',{},'NodeMCU pins (D0–D8, A0). Drag from the ESP output port to a sensor/LED to connect it; you can change the pin here. The YAML pin must match — e.g. D2 = GPIO4.'))));
-  const t=h('table',{class:'t'},h('tr',{},h('th',{},'Prvek'),h('th',{},'Pin'),h('th',{},'GPIO'),h('th',{})));
+  const t=h('table',{class:'t'},h('tr',{},h('th',{},'Component'),h('th',{},'Pin'),h('th',{},'GPIO'),h('th',{})));
   items.forEach(it=>{const s=sel_(PINS.filter(p=>it.type==='ldr'?p.d==='A0':p.d!=='A0'&&p.d!=='TX'&&p.d!=='RX').map(p=>[p.d,p.d+' / GPIO'+p.g+(p.d==='D4'?' (LED)':p.d==='D3'||p.d==='D4'||p.d==='D8'?' (boot)':'')]),it.props.pin,v=>{const dup=S.nodes.find(x=>x!==it&&x.props.parent===n.id&&x.props.pin===v);if(dup){toast('Pin '+v+' is already in use',dup.props.name,'warn');s.value=it.props.pin;return;}it.props.pin=v;NE[it.id].upd();NE[n.id].upd();save();w._re();});
     t.append(h('tr',{},h('td',{},it.props.name),h('td',{},s),h('td',{class:'m'},it.props.pin==='A0'?'ADC':'GPIO'+D2G[it.props.pin]),h('td',{},h('button',{class:'btn sm ghost',onclick:()=>{it.props.parent=null;it.props.pin=null;drawWires();NE[it.id].upd();NE[n.id].upd();w._re();save();}},'Disconnect'))));});
   if(items.length)w.append(h('div',{class:'wrapx'},t));else w.append(h('div',{class:'empty'},'K Nothing is connected to this ESP yet.'));
