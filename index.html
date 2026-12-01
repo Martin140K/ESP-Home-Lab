@@ -671,7 +671,7 @@ class Firmware{
   tick(){if(!this.running)return;
     for(const t of this.tasks)if(sim.t>=t.next){t.next=Math.max(t.next+t.every,sim.t+1);try{t.fn();}catch(e){this.log('E','app','Task error: '+e.message);}}
     for(const e of this.binPolls)this.pollBin(e);}
-  /* --- piny --- */
+  /* --- pins --- */
   pinWrite(g,l){const r=rt(this.id);r.pins[g]=l?1:0;delete r.pwm[g];}
   outWrite(e,v){const p=e.p;const r=rt(this.id);const g=p.pin.g;if(g==='A0')return;e.lvl=v;
     if(p.pwm){let d=clamp(v,0,1);if(p.pin.inv)d=1-d;r.pwm[g]=d;r.pins[g]=d>0.5?1:0;}else{let l=v>0.5;if(p.pin.inv)l=!l;this.pinWrite(g,l?1:0);}}
@@ -1499,7 +1499,7 @@ function webView(n){const f=fwOf(n.id);const w=h('div',{class:'ib'});const box=h
     const r=f.webHandler({method:'GET',path:'/',qs:'',query:{},headers:{},body:'',srcIp:'ui',srcName:'ui',silent:true});f.logs.pop();const ui=JSON.parse(r.headers['x-esp-ui']);const s=JSON.stringify(ui);if(s===last)return;last=s;
     box.replaceChildren(h('div',{class:'wui'},h('h2',{},ui.title),...ui.items.map(x=>h('div',{class:'r'},h('span',{},x.name),h('span',{},x.kind==='sensor'||x.kind==='binary_sensor'||x.kind==='text_sensor'?x.state+(x.unit?' '+x.unit:''):h('button',{class:'btn sm',style:'background:#eee;color:#111;border-color:#ccc',onclick:()=>{const e=f.entList().find(q=>q.oid===x.oid&&q.kind===x.kind);e&&f.cmd(e,x.kind==='button'?'press':'toggle');}},x.kind==='button'?'Stisknout':x.state)))),h('div',{style:'color:#888;font-size:11px;margin-top:6px'},'esphome v'+ESPHOME_VER+', web_server')));};return w;}
 function propsFor(n){return n.type==='ha'?haProps(n):n.type==='esp'?espProps(n):n.type==='router'?routerProps(n):isNet(n)?netProps(n):periphProps(n);}
-function tabsFor(n){if(n.type==='ha')return[['ui','Dashboard'],['props','Properties']];if(n.type==='esp')return[['cfg','YAML configuration'],['log','Logs'],['ent','Entities'],['web','Web UI'],['pin','Piny'],['props','Properties']];
+function tabsFor(n){if(n.type==='ha')return[['ui','Dashboard'],['props','Properties']];if(n.type==='esp')return[['cfg','YAML configuration'],['log','Logs'],['ent','Entities'],['web','Web UI'],['pin','Pins'],['props','Properties']];
   if(n.type==='router')return[['props','Properties']];if(n.type==='rpi'){const t=[['term','Terminal'],['dash','Dashboard'],['rules','Automations'],['chart','Charts'],['gotify','Gotify']];if(n.props.services.mqtt.on)t.push(['mqtt','MQTT']);t.push(['props','Properties']);return t;}
   if(n.type==='pc'){const t=[['term','Terminal'],['gotify','Gotify'],['props','Properties']];if(n.props.services.mqtt.on)t.splice(2,0,['mqtt','MQTT']);return t;}return[['props','Properties']];}
 function buildInspector(force){const s=sel;
