@@ -1553,7 +1553,7 @@ const chartSel={};
 function chartView(n){const w=h('div',{class:'ib'});const B=BR(n.id);const holder=h('div');let tsig='';
   const sel=h('select',{class:'sel',style:'width:100%','aria-label':'Topic'});sel.addEventListener('change',()=>{chartSel[n.id]=sel.value;draw();});
   let W=15*60000;const win=sel_([[5*60000,'last 5 min'],[15*60000,'last 15 min'],[3600000,'last hour'],[6*3600000,'last 6 hours'],[1e12,'all']],W,v=>{W=+v;draw();});
-  w.append(h('div',{class:'note'},h('div',{},h('b',{},'MQTT value history'),h('p',{},'The broker stores numeric messages. Increase simulation speed (e.g. 60×) for a longer timeline.'))),h('div',{class:'row2'},fld('Topic',sel),fld('Okno',win)),holder);
+  w.append(h('div',{class:'note'},h('div',{},h('b',{},'MQTT value history'),h('p',{},'The broker stores numeric messages. Increase simulation speed (e.g. 60×) for a longer timeline.'))),h('div',{class:'row2'},fld('Topic',sel),fld('Window',win)),holder);
   function draw(){const t=sel.value;const a=(B.hist[t]||[]).filter(p=>p.t>=sim.clock-W);if(!t){holder.replaceChildren(h('div',{class:'empty'},'No numeric messages yet. Enable MQTT on the ESP (mqtt: broker: '+n.props.ip+').'));return;}
     if(a.length<2){holder.replaceChildren(h('div',{class:'empty'},'Not enough data in this window ('+a.length+' points).'));return;}
     const t0=a[0].t,t1=a[a.length-1].t;let mn=Math.min(...a.map(p=>p.v)),mx=Math.max(...a.map(p=>p.v));if(mx-mn<1){const c=(mx+mn)/2;mn=c-.5;mx=c+.5;}const pd=(mx-mn)*.12;mn-=pd;mx+=pd;
