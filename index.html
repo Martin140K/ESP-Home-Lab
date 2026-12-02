@@ -1454,7 +1454,7 @@ function periphProps(n){const w=h('div',{class:'ib'});const P=n.props;const par=
   if(n.type==='dht11')w.append(h('small',{style:'color:var(--dim)'},'Measures conditions in the room assigned to the ESP it is connected to. DHT11: ±2 °C, ±5% RH, range 0–50 °C / 20–90%.'));
   if(n.type==='button'||n.type==='door')w.append(fld('Wiring',sel_([['vcc','to 3V3 (logic 1 when activated)'],['gnd','to GND (logic 0 when activated; use INPUT_PULLUP)']],P.wiring,v=>{P.wiring=v;NE[n.id].upd();save();})));
   if(n.type==='pir')w.append(h('div',{class:'sec'},h('div',{class:'lbl'},h('span',{},'Random people walking through the room'),tog(P.auto!==false,v=>{P.auto=v;save();}))));
-  if(n.type==='led')w.append(fld('Barva',h('input',{type:'color',value:P.color,class:'inp',style:'height:34px;padding:2px',oninput:e=>{P.color=e.target.value;NE[n.id].upd();save();}})));
+  if(n.type==='led')w.append(fld('Color',h('input',{type:'color',value:P.color,class:'inp',style:'height:34px;padding:2px',oninput:e=>{P.color=e.target.value;NE[n.id].upd();save();}})));
   if(n.type==='relay')w.append(fld('Active level',sel_([['high','HIGH (standard transistor modules)'],['low','LOW (opto-isolated module)']],P.active,v=>{P.active=v;NE[n.id].upd();save();}),'For an active-LOW relay, use a pin with inverted: true in YAML.'));
   if(isApp(n))w.append(fld('Power consumption (W)',inp(n,'watts',{type:'number',min:1,max:3500})));
   return w;}
