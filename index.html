@@ -2041,7 +2041,7 @@ BUILD.uno=(n,b,r)=>{const P=n.props;
     obl.classList.toggle('lit',!!R.pins[13]);const last=sk.serial[sk.serial.length-1];ll.textContent=last?last.text:(P.power===false?'no power':'no serial output');};};
 function sketchEditor(n){const sk=skOf(n.id);const wrap=h('div',{style:'display:flex;flex-direction:column;flex:1;min-height:0'});
   const status=h('span',{class:'badge'}),msg=h('div',{class:'probs',style:'color:var(--err);padding:6px 12px;font:12px var(--mono)'});
-  const ta=h('textarea',{class:'sk',spellcheck:'false',autocapitalize:'off',autocomplete:'off','aria-label':'Arduino sketch'});ta.value=n.props.sketch||'';
+  const ta=h('textarea',{class:'sk',spellcheck:'false',autocapitalize:'off',autocomplete:'off','aria-label':'Arduino sketch', 'style': "height: 600px;"});ta.value=n.props.sketch||'';
   const upload=()=>{n.props.sketch=ta.value;save();sk.start();NE[n.id]&&NE[n.id].upd();};
   ta.addEventListener('input',()=>{n.props.sketch=ta.value;save();});
   ta.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();ta.setRangeText('  ',ta.selectionStart,ta.selectionEnd,'end');ta.dispatchEvent(new Event('input'));}if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();upload();}});
