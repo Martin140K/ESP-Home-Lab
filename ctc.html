@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kontrola laboratoře D07 – ESP Home Lab</title>
+<meta name="color-scheme" content="light dark">
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#16202a;--mute:#5d6b79;--line:#d3dae1;--ok:#1b8a4b;--okbg:#e3f5ea;--bad:#c4322b;--badbg:#fbe8e6;--acc:#0b6e8a;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12181e;--panel:#1b232b;--ink:#e6ecf1;--mute:#93a1ae;--line:#2d3944;--ok:#4cc884;--okbg:#14301f;--bad:#ff7b72;--badbg:#3a1c1a;--acc:#5cc4e0}}
+:root[data-theme="dark"]{--bg:#12181e;--panel:#1b232b;--ink:#e6ecf1;--mute:#93a1ae;--line:#2d3944;--ok:#4cc884;--okbg:#14301f;--bad:#ff7b72;--badbg:#3a1c1a;--acc:#5cc4e0}
+*{box-sizing:border-box}
+html{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.6rem;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 20px}
+.drop{background:var(--panel);border:2px dashed var(--line);border-radius:10px;padding:20px;text-align:center;transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--acc)}
+.drop button,.btn{font:inherit;background:var(--acc);color:#fff;border:0;border-radius:6px;padding:8px 16px;cursor:pointer}
+:root[data-theme="dark"] .btn,:root:not([data-theme="light"]) .btn{color:#06222b}
+button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+details{margin-top:12px;text-align:left}
+summary{cursor:pointer;color:var(--mute)}
+textarea{width:100%;height:120px;margin-top:8px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px}
+#file{display:none}
+.fname{color:var(--mute);margin-top:8px;font-size:.9rem;min-height:1.3em}
+#sum{margin:24px 0 12px;display:none;align-items:center;gap:14px}
+#sum .bar{flex:1;height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+#sum .bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .4s}
+#sum b{font-size:1.1rem;white-space:nowrap}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li{background:var(--panel);border:1px solid var(--line);border-left-width:6px;border-radius:8px;padding:10px 14px;display:grid;grid-template-columns:28px 1fr;gap:4px 10px}
+li.ok{border-left-color:var(--ok)}
+li.bad{border-left-color:var(--bad)}
+.ic{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.9rem;margin-top:1px}
+.ok .ic{background:var(--okbg);color:var(--ok)}
+.bad .ic{background:var(--badbg);color:var(--bad)}
+.t{font-weight:600}
+.d{grid-column:2;color:var(--mute);font-size:.92rem;overflow-wrap:anywhere}
+.bad .d{color:var(--bad)}
+#win{display:none;margin-top:16px;padding:14px 16px;border-radius:8px;background:var(--okbg);color:var(--ok);font-weight:600}
+.err{color:var(--bad);margin-top:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Kontrola laboratoře D07</h1>
+<p class="sub">Nahrajte exportovaný JSON scény z ESP Home Lab. Kontrola proběhne automaticky.</p>
+
+<div class="drop" id="drop">
+  <button type="button" id="pick">Vybrat soubor JSON</button>
+  <input type="file" id="file" accept=".json,application/json">
+  <div class="fname" id="fname">nebo ho přetáhněte sem</div>
+  <details>
+    <summary>Vložit JSON textem</summary>
+    <textarea id="txt" spellcheck="false" placeholder="{ &quot;v&quot;: 1, &quot;nodes&quot;: [ … ] }"></textarea>
+  </details>
+  <div class="err" id="err" role="alert"></div>
+</div>
+
+<div id="sum"><b id="cnt"></b><div class="bar"><i id="fill"></i></div></div>
+<ul id="res" aria-live="polite"></ul>
+<div id="win">Všechny kontroly prošly, laboratoř je opravená.</div>
+</main>
+
+<script>
+(function(){
+"use strict";
+var $=function(i){return document.getElementById(i)};
+
+/* ---------- pomocné funkce ---------- */
+function isIPv4(s){
+  var m=/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(s||"").trim());
+  return m?m.slice(1).map(Number).every(function(n){return n<=255}):false;
+}
+function yamlPin(yaml,section,matcher){
+  // vrátí pin prvního záznamu v dané sekci (sensor / binary_sensor), který odpovídá matcher
+  var re=new RegExp("^"+section+":\\s*\\n((?:[ \\t-].*\\n?|\\n)*)","m"),m=re.exec(yaml||"");
+  if(!m)return null;
+  var items=m[1].split(/\n\s*-\s+/);
+  for(var i=0;i<items.length;i++){
+    if(matcher.test(items[i])){
+      var p=/pin:\s*(?:\n\s*number:\s*)?["']?([A-Za-z0-9_]+)/.exec(items[i]);
+      if(p)return p[1].toUpperCase();
+    }
+  }
+  return null;
+}
+function nameIs(n,re){return re.test(n.props.name||"")||re.test(n.props.hostname||"")}
+
+/* ---------- kontroly ---------- */
+function runChecks(d){
+  var nodes=d.nodes||[],links=d.links||[],out=[];
+  var byId={};nodes.forEach(function(n){byId[n.id]=n});
+  var of=function(t){return nodes.filter(function(n){return n.type===t})};
+  function add(title,ok,detail){out.push({title:title,ok:!!ok,detail:detail})}
+  function neighbors(id){
+    return links.reduce(function(a,l){
+      if(l.a===id)a.push(byId[l.b]);else if(l.b===id)a.push(byId[l.a]);
+      return a;},[]).filter(Boolean);
+  }
+
+  // 1) Router 172.16.28.1 zapnutý
+  var r1=of("router").filter(function(n){return String(n.props.ip).trim()==="172.16.28.1"})[0];
+  if(!r1)add("Router 172.16.28.1 je zapnutý",false,"Router s adresou 172.16.28.1 nebyl nalezen.");
+  else add("Router 172.16.28.1 je zapnutý",r1.props.power===true,
+    r1.props.power===true?"Router „"+r1.props.name+"“ je zapnutý.":"Router „"+r1.props.name+"“ je vypnutý.");
+
+  // 2) PC L3 v 192.168.0.0/24
+  var l3=of("pc").filter(function(n){return nameIs(n,/^L3$/i)})[0];
+  if(!l3)add("PC L3 má adresu 192.168.0.x /24",false,"PC s názvem L3 nebylo nalezeno.");
+  else{
+    var ip=String(l3.props.ip||"").trim(),m=/^192\.168\.0\.(\d{1,3})$/.exec(ip);
+    var okIp=isIPv4(ip)&&m&&+m[1]>=1&&+m[1]<=254;
+    var dup=nodes.filter(function(n){return n!==l3&&String(n.props.ip||"").trim()===ip});
+    var det=okIp?"Adresa "+ip+" je v rozsahu 192.168.0.0/24.":"Adresa je "+(ip||"prázdná")+", ale musí být 192.168.0.1–254.";
+    if(okIp&&dup.length){okIp=false;det="Adresa "+ip+" je už použita zařízením „"+dup[0].props.name+"“.";}
+    add("PC L3 má adresu 192.168.0.x /24",okIp,det);
+  }
+
+  // 3) Proxmox zapnutý a HTTP služba na portu 8006
+  var px=of("pc").filter(function(n){return nameIs(n,/proxmox/i)||/^pve/i.test(n.props.hostname||"")})[0];
+  if(!px)add("Proxmox je zapnutý a běží na portu 8006",false,"Proxmox nebyl nalezen.");
+  else{
+    var sv=px.props.services||{},hit=Object.keys(sv).filter(function(k){return sv[k].on&&+sv[k].port===8006});
+    var pw=px.props.power===true,bad=[];
+    if(!pw)bad.push("je vypnutý");
+    if(!hit.length)bad.push("žádná zapnutá služba neposlouchá na portu 8006");
+    add("Proxmox je zapnutý a běží na portu 8006",!bad.length,
+      bad.length?"Proxmox "+bad.join("; ")+".":"Zapnuto, služba „"+hit[0]+"“ běží na :8006.");
+  }
+
+  // 4) Home Assistant pve16 zapnutý
+  var has=of("ha"),hp=has.filter(function(n){return /pve/i.test(n.props.hostname||"")})[0];
+  if(!hp)add("Home Assistant pve16 je zapnutý",false,"Home Assistant s hostname obsahujícím „pve“ nebyl nalezen.");
+  else add("Home Assistant pve16 je zapnutý",hp.props.power===true,
+    "„"+hp.props.hostname+"“ ("+hp.props.ip+") je "+(hp.props.power===true?"zapnutý.":"vypnutý."));
+
+  // 5) wifi secrets
+  var s=d.secrets||{},sb=[];
+  if(s.wifi_ssid!=="D7-DLINK")sb.push("wifi_ssid je „"+s.wifi_ssid+"“");
+  if(s.wifi_password!=="spsVOS123")sb.push("wifi_password je nesprávné");
+  add("wifi_ssid a wifi_password",!sb.length,sb.length?sb.join("; ")+".":"Oba údaje souhlasí.");
+
+  // 6) ESP zapnuté a připojené k D7-DLINK
+  var esps=of("esp"),eb=[];
+  if(!esps.length)eb.push("v projektu nejsou žádná ESP");
+  esps.forEach(function(e){
+    if(e.props.power!==true)eb.push("„"+e.props.name+"“ je vypnuté");
+    var rt=neighbors(e.id).filter(function(n){return n.type==="router"&&n.props.ssid==="D7-DLINK"})[0];
+    if(!rt)eb.push("„"+e.props.name+"“ není připojeno k routeru D7-DLINK");
+    else if(rt.props.power!==true)eb.push("router D7-DLINK je vypnutý");
+  });
+  eb=eb.filter(function(x,i){return eb.indexOf(x)===i});
+  add("Obě ESP jsou zapnutá a připojená k D7-DLINK",!eb.length,eb.length?eb.join("; ")+".":"Všechna ESP ("+esps.length+") jsou online přes D7-DLINK.");
+
+  // 7) piny senzorů odpovídají YAML
+  var pb=[],pinfo=[];
+  of("pir").forEach(function(p){
+    var par=byId[p.props.parent];if(!par){pb.push("PIR nemá rodiče");return}
+    var exp=yamlPin(par.props.yaml,"binary_sensor",/motion|platform:\s*gpio/)||"D1";
+    var cur=String(p.props.pin||"").toUpperCase();
+    if(cur!==exp)pb.push("PIR je na "+(cur||"?")+", YAML očekává "+exp);else pinfo.push("PIR "+cur);
+  });
+  of("dht11").forEach(function(p){
+    var par=byId[p.props.parent];if(!par){pb.push("DHT11 nemá rodiče");return}
+    var exp=yamlPin(par.props.yaml,"sensor",/platform:\s*dht/);
+    var cur=String(p.props.pin||"").toUpperCase();
+    if(exp&&cur!==exp)pb.push("DHT11 je na "+(cur||"?")+", YAML očekává "+exp);else pinfo.push("DHT11 "+cur);
+  });
+  if(!of("pir").length)pb.push("PIR senzor v projektu chybí");
+  add("PIR senzor je na pinu podle YAML (D1)",!pb.length,pb.length?pb.join("; ")+".":"Piny sedí: "+pinfo.join(", ")+".");
+
+  return out;
+}
+
+/* ---------- vykreslení ---------- */
+function render(list){
+  var ul=$("res");ul.innerHTML="";
+  var ok=list.filter(function(c){return c.ok}).length;
+  list.forEach(function(c){
+    var li=document.createElement("li");li.className=c.ok?"ok":"bad";
+    var ic=document.createElement("span");ic.className="ic";ic.textContent=c.ok?"✓":"✗";
+    ic.setAttribute("aria-label",c.ok?"splněno":"nesplněno");
+    var t=document.createElement("span");t.className="t";t.textContent=c.title;
+    var d=document.createElement("span");d.className="d";d.textContent=c.detail;
+    li.appendChild(ic);li.appendChild(t);li.appendChild(d);ul.appendChild(li);
+  });
+  $("sum").style.display="flex";
+  $("cnt").textContent="Splněno "+ok+" z "+list.length;
+  $("fill").style.width=(100*ok/list.length)+"%";
+  $("win").style.display=ok===list.length?"block":"none";
+}
+function check(text){
+  $("err").textContent="";
+  var d;
+  try{d=JSON.parse(text)}catch(e){$("err").textContent="Soubor není platný JSON: "+e.message;return}
+  if(!d||!Array.isArray(d.nodes)){$("err").textContent="V souboru chybí pole „nodes“. Je to export z ESP Home Lab?";return}
+  render(runChecks(d));
+}
+
+/* ---------- vstup ---------- */
+function readFile(f){
+  if(!f)return;
+  $("fname").textContent=f.name;
+  var r=new FileReader();r.onload=function(){$("txt").value=r.result;check(r.result)};
+  r.readAsText(f);
+}
+$("pick").onclick=function(){$("file").click()};
+$("file").onchange=function(e){readFile(e.target.files[0])};
+$("txt").addEventListener("input",function(){if(this.value.trim())check(this.value)});
+var dz=$("drop");
+["dragenter","dragover"].forEach(function(ev){dz.addEventListener(ev,function(e){e.preventDefault();dz.classList.add("over")})});
+["dragleave","drop"].forEach(function(ev){dz.addEventListener(ev,function(e){e.preventDefault();dz.classList.remove("over")})});
+dz.addEventListener("drop",function(e){readFile(e.dataTransfer.files[0])});
+})();
+</script>
+</body>
+</html>
