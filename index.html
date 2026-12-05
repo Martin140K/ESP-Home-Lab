@@ -22,6 +22,7 @@ button{cursor:pointer}
 .logo i{width:26px;height:26px;border-radius:7px;background:var(--g);display:grid;place-items:center;color:#06210f}
 .sp{flex:1}
 .btn{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:7px;border:1px solid var(--line2);background:var(--panel2);color:var(--fg);font-weight:500;font-size:12.5px;white-space:nowrap}
+.signin{background:var(--g);border-color:var(--g);color:#06210f;font-weight:600}
 .btn:hover{background:var(--panel3);border-color:#4a4f60}
 .btn.pri{background:var(--g);border-color:var(--g);color:#06210f;font-weight:600}.btn.pri:hover{background:#43e08b}
 .btn.ghost{background:transparent}.btn.danger:hover{border-color:var(--err);color:var(--err)}
@@ -233,6 +234,7 @@ table.t td.m,.mono{font-family:var(--mono);font-size:11.5px}
   <button class="btn" id="bExp" title="Save scene to file">Export</button>
   <label class="btn" title="Load scene">Import<input type="file" id="fImp" accept="application/json" hidden></label>
   <button class="btn danger" id="bReset">Reset demo</button>
+  <button class="btn signin" id="bAuth">Sign in</button>
  </header>
  <div id="main">
   <aside id="side" aria-label="Node palette"></aside>
@@ -248,6 +250,7 @@ table.t td.m,.mono{font-family:var(--mono);font-size:11.5px}
  <section id="netlog" hidden><div class="nlh"><span>Network traffic</span><span class="sp" style="flex:1"></span><button class="btn sm" id="nlClr">Clear</button><button class="btn sm ghost" id="nlX">✕</button></div><div class="nl wrapx"><table class="t"><thead><tr><th>#</th><th>Time</th><th>Source</th><th>Destination</th><th>Protocol</th><th>Info</th><th>Status</th></tr></thead><tbody id="nlb"></tbody></table></div></section>
 </div>
 <div id="modal" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 'use strict';
 /* ================= utils ================= */
@@ -2071,6 +2074,89 @@ function unoProps(n){const P=n.props,w=h('div',{class:'ib'});const hosts=S.nodes
     fld('USB host',sel_([['','not connected']].concat(hosts.map(x=>[x.id,x.props.name])),P.host||'',v=>{P.host=v||null;drawWires();NE[n.id].upd();save();}),'The serial output can be read on the host with: cat /dev/ttyACM0'),
     h('div',{class:'sec'},h('div',{class:'lbl'},h('span',{},'Powered on (USB / 9 V adapter)'),tog(P.power!==false,v=>{UI.setPower(n.id,v);}))),
     h('div',{class:'note'},h('div',{},h('b',{},'No network on board'),h('p',{},'The Uno has no Wi-Fi. To bring its data to the network, read the serial port on a computer or Raspberry Pi, or use an ESP32 / ESP8266 instead.'))));return w;}
+
+
+/* ================= Supabase: přihlášení + projekty ================= */
+const sb=window.supabase&&supabase.createClient('https://ghfjtfkerasmvinjgnie.supabase.co','sb_publishable_4wu8hbl-_97OmtAoLu4_yw_SV2vzWKZ');
+const FREE_LIMIT=3;
+const needSb=()=>{if(!sb)throw new Error('Supabase library failed to load');};
+
+const AUTH={user:null,profile:null,
+  name(){return(this.profile&&this.profile.username)||(this.user&&this.user.email)||'';},
+  async loadProfile(){const{data}=await sb.from('profiles').select('*').maybeSingle();this.profile=data||null;},
+  async restore(){try{needSb();const{data:{session}}=await sb.auth.getSession();if(session){this.user=session.user;await this.loadProfile();}}catch(e){}this.refreshBtn();},
+  async register(email,username,pw){needSb();email=email.trim();username=username.trim();
+    if(!/^\S+@\S+\.\S+$/.test(email))throw new Error('Enter a valid e-mail address');
+    if(username.length<3)throw new Error('Username must have at least 3 characters');
+    if(pw.length<6)throw new Error('Password must have at least 6 characters');
+    const{data,error}=await sb.auth.signUp({email,password:pw,options:{data:{username}}});
+    if(error)throw new Error(error.message);
+    if(!data.session)return'confirm';                       // zapnuté potvrzení e-mailem
+    this.user=data.user;await this.loadProfile();this.refreshBtn();return'ok';},
+  async login(email,pw){needSb();const{data,error}=await sb.auth.signInWithPassword({email:email.trim(),password:pw});
+    if(error)throw new Error(error.message);this.user=data.user;await this.loadProfile();this.refreshBtn();},
+  async logout(){try{await sb.auth.signOut();}catch(e){}this.user=null;this.profile=null;this.refreshBtn();},
+  refreshBtn(){const b=$('#bAuth');b.textContent=this.user?'👤 '+this.name():'Sign in';b.classList.toggle('pri',!!this.user);}};
+if(sb)sb.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_OUT'){AUTH.user=null;AUTH.profile=null;AUTH.refreshBtn();}});
+
+const snapshot=()=>{S.view=view;return JSON.parse(JSON.stringify(S));};
+const downloadJson=(obj,name)=>{const u=URL.createObjectURL(new Blob([JSON.stringify(obj,null,1)],{type:'application/json'}));const a=h('a',{href:u,download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);};
+async function saveProject(name,scene){needSb();if(!AUTH.user)throw new Error('Sign in first');
+  const{error}=await sb.from('projects').insert({name,data:scene});if(error)throw new Error(error.message);}   // limit Free hlídá DB trigger
+
+function authModal(mode){mode=mode||'login';const reg=mode==='register';
+  const em=h('input',{class:'inp',type:'email',placeholder:'e-mail',autocomplete:'email'});
+  const un=reg&&h('input',{class:'inp',placeholder:'username',autocomplete:'username'});
+  const p=h('input',{class:'inp',type:'password',placeholder:'password',autocomplete:reg?'new-password':'current-password'});
+  const p2=reg&&h('input',{class:'inp',type:'password',placeholder:'repeat password',autocomplete:'new-password'});
+  const err=h('div',{style:'color:var(--err);min-height:18px;font-size:12px'});
+  const go=async()=>{err.textContent='';try{
+    if(reg){if(p.value!==p2.value)throw new Error('Passwords do not match');const r=await AUTH.register(em.value,un.value,p.value);
+      if(r==='confirm'){closeModal();toast('You have successfully signed up','Welcome to ESP Home Lab');}else{closeModal();toast('Welcome',AUTH.name());}}
+    else{await AUTH.login(em.value,p.value);closeModal();toast('Signed in',AUTH.name());}
+  }catch(e){err.textContent=e.message;}};
+  [em,un,p,p2].forEach(i=>i&&i.addEventListener('keydown',e=>{if(e.key==='Enter')go();}));
+  modal(reg?'Create account':'Sign in',h('div',{style:'display:flex;flex-direction:column;gap:10px'},
+    fld('E-mail',em),reg&&fld('Username',un),fld('Password',p),reg&&fld('Repeat password',p2),err),
+    [h('button',{class:'btn ghost',onclick:()=>authModal(reg?'login':'register')},reg?'I already have an account':'Create account'),
+     h('button',{class:'btn pri',onclick:go},reg?'Create':'Sign in')]);
+  setTimeout(()=>em.focus(),30);}
+
+async function profileModal(){if(!AUTH.user){authModal();return;}
+  try{await AUTH.loadProfile();}catch(e){}
+  const P=AUTH.profile||{username:AUTH.user.email,plan:'free'};
+  const list=h('div',{style:'display:flex;flex-direction:column;gap:8px'});
+  const nm=h('input',{class:'inp',value:'Project '+new Date().toLocaleDateString(),placeholder:'project name'});
+  const info=h('small',{style:'color:var(--dim)'}),planB=h('span',{class:'badge'});
+  const err=h('div',{style:'color:var(--err);font-size:12px;min-height:16px'});
+  const run=async f=>{err.textContent='';try{await f();}catch(e){err.textContent=e.message;}await draw();};
+  const draw=async()=>{const{data,error}=await sb.from('projects').select('id,name,updated_at,data').order('updated_at',{ascending:false});
+    if(error){err.textContent=error.message;return;}
+    const rows=data||[],pr=P.plan==='premium';
+    planB.textContent=pr?'PREMIUM':'FREE';planB.className='badge '+(pr?'on':'warn');
+    info.textContent=pr?'Premium: unlimited projects.':'Free: '+rows.length+' / '+FREE_LIMIT+' projects.';
+    list.replaceChildren(...(rows.length?rows.map(r=>h('div',{class:'ent'},
+      h('div',{class:'n'},h('b',{},r.name),h('small',{},new Date(r.updated_at).toLocaleString()+' · '+((r.data&&r.data.nodes&&r.data.nodes.length)||0)+' nodes')),
+      h('button',{class:'btn sm',onclick:()=>{loadScene(JSON.parse(JSON.stringify(r.data)));save();closeModal();toast('Project loaded',r.name);}},'Open'),
+      h('button',{class:'btn sm',title:'Overwrite with the current scene',onclick:()=>run(async()=>{const{error}=await sb.from('projects').update({data:snapshot(),updated_at:new Date().toISOString()}).eq('id',r.id);if(error)throw new Error(error.message);toast('Project overwritten',r.name);})},'Overwrite'),
+      h('button',{class:'btn sm ghost',title:'Download .json',onclick:()=>downloadJson(r.data,slug(r.name||'project')+'.json')},'⬇'),
+      h('button',{class:'btn sm ghost danger',title:'Delete',onclick:()=>run(async()=>{const{error}=await sb.from('projects').delete().eq('id',r.id);if(error)throw new Error(error.message);})},'✕'))):[h('div',{class:'empty'},'No projects yet.')]));};
+  const file=h('input',{type:'file',accept:'application/json',hidden:true});
+  file.addEventListener('change',()=>{const f=file.files[0];if(!f)return;const rd=new FileReader();
+    rd.onload=()=>run(async()=>{let s;try{s=JSON.parse(rd.result);}catch(e){throw new Error('File is not valid JSON');}
+      if(!Array.isArray(s.nodes)||!Array.isArray(s.links))throw new Error('File is not an ESP Home Lab scene');
+      await saveProject(f.name.replace(/\.json$/i,''),s);toast('Imported to profile',f.name);});rd.readAsText(f);file.value='';});
+  modal('Profile',h('div',{style:'display:flex;flex-direction:column;gap:14px'},
+    h('div',{class:'sec'},h('h5',{},P.username,planB),h('div',{class:'mono',style:'color:var(--dim)'},AUTH.user.email),info),
+    h('div',{class:'sec'},h('h5',{},'Save current scene'),h('div',{class:'ctl'},nm,
+      h('button',{class:'btn pri',onclick:()=>run(async()=>{await saveProject(nm.value.trim()||'Untitled',snapshot());toast('Project saved',nm.value);})},'Save')),
+      h('div',{class:'ctl'},h('button',{class:'btn',onclick:()=>file.click()},'Import file into profile…'),file)),
+    h('div',{class:'sec'},h('h5',{},'My projects'),list),err),
+    [h('button',{class:'btn danger',onclick:async()=>{await AUTH.logout();closeModal();toast('Signed out');}},'Sign out')]);
+  draw();}
+
+$('#bAuth').addEventListener('click',()=>AUTH.user?profileModal():authModal());
+AUTH.restore();
 
 startApp();
 </script>
