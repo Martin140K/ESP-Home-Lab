@@ -1292,7 +1292,7 @@ function normalize(s){
       if(n.props.host&&!s.nodes.some(x=>x.id===n.props.host&&['pc','rpi'].includes(x.type)))n.props.host=null;
     }
     if(n.props.parent&&!ids.has(n.props.parent)){n.props.parent=null;n.props.pin=null;}
-    if(n.type==='rpi'){if(!n.props.rules)n.props.rules=[];if(n.props.photo===undefined)n.props.photo=null;}
+    if(n.type==='rpi'){if(!n.props.rules)n.props.rules=[];n.props.rules.forEach(r=>{delete r._t;});if(n.props.photo===undefined)n.props.photo=null;}
   }
   s.links=s.links.filter(l=>l&&ids.has(l.a)&&ids.has(l.b));
   return s;
