@@ -1,0 +1,76 @@
+{
+ "v": 1,
+ "meta": {
+  "title": "Blink"
+ },
+ "nodes": [
+  {
+   "id": "u1",
+   "type": "uno",
+   "x": 60,
+   "y": 60,
+   "props": {
+    "name": "Arduino Uno",
+    "room": "Workshop",
+    "power": true,
+    "host": null,
+    "sketch": "// Blink the built-in LED (pin 13)\nconst int LED = 13;\n\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(LED, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(LED, HIGH);\n  delay(500);\n  digitalWrite(LED, LOW);\n  delay(500);\n  Serial.println(\"tick\");\n}\n"
+   }
+  },
+  {
+   "id": "l1",
+   "type": "led",
+   "x": 420,
+   "y": 60,
+   "props": {
+    "name": "LED",
+    "parent": "u1",
+    "pin": "D13",
+    "color": "#ff4d4d"
+   }
+  }
+ ],
+ "links": [],
+ "secrets": {
+  "wifi_ssid": "SmartHome",
+  "wifi_password": "password12345"
+ },
+ "view": {
+  "x": 30,
+  "y": 30,
+  "k": 0.8
+ },
+ "env": {
+  "outside": 6,
+  "autoPeople": true,
+  "cycle": true,
+  "cloud": 0.35,
+  "outsideHum": 72,
+  "rooms": {
+   "Living room": {
+    "temp": 21,
+    "hum": 45,
+    "humBase": 45,
+    "lux": 150
+   },
+   "Kitchen": {
+    "temp": 18.5,
+    "hum": 52,
+    "humBase": 50,
+    "lux": 220
+   },
+   "Bedroom": {
+    "temp": 20,
+    "hum": 48,
+    "humBase": 48,
+    "lux": 20
+   },
+   "Workshop": {
+    "temp": 16,
+    "hum": 55,
+    "humBase": 55,
+    "lux": 300
+   }
+  }
+ }
+}

@@ -1,0 +1,112 @@
+{
+ "v": 1,
+ "meta": {
+  "title": "Button toggles LED"
+ },
+ "nodes": [
+  {
+   "id": "router1",
+   "type": "router",
+   "x": 60,
+   "y": 330,
+   "props": {
+    "name": "Home router",
+    "ssid": "SmartHome",
+    "pass": "password12345",
+    "ip": "10.0.1.1",
+    "mask": "255.255.255.0",
+    "dhcpStart": 100,
+    "internet": true,
+    "power": true
+   }
+  },
+  {
+   "id": "e1",
+   "type": "esp",
+   "x": 380,
+   "y": 60,
+   "props": {
+    "name": "ESP8266",
+    "mac": "DC:4F:22:17:1E:25",
+    "room": "Living room",
+    "rssi": -55,
+    "power": true,
+    "boardBtn": "D2",
+    "yaml": "esphome:\n  name: led-button\n\nesp8266:\n  board: nodemcuv2\n\nlogger:\napi:\nota:\n  - platform: esphome\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n\noutput:\n  - platform: esp8266_pwm\n    pin: D5\n    id: led_out\n\nlight:\n  - platform: monochromatic\n    output: led_out\n    name: \"LED\"\n    id: led\n\nbinary_sensor:\n  - platform: gpio\n    pin: D1\n    name: \"Button\"\n    on_press:\n      then:\n        - light.toggle: led\n"
+   }
+  },
+  {
+   "id": "b1",
+   "type": "button",
+   "x": 760,
+   "y": 40,
+   "props": {
+    "name": "Button",
+    "parent": "e1",
+    "pin": "D1",
+    "wiring": "vcc"
+   }
+  },
+  {
+   "id": "l1",
+   "type": "led",
+   "x": 760,
+   "y": 200,
+   "props": {
+    "name": "LED",
+    "parent": "e1",
+    "pin": "D5",
+    "color": "#ff4d4d"
+   }
+  }
+ ],
+ "links": [
+  {
+   "id": "l0",
+   "a": "router1",
+   "b": "e1"
+  }
+ ],
+ "secrets": {
+  "wifi_ssid": "SmartHome",
+  "wifi_password": "password12345"
+ },
+ "view": {
+  "x": 30,
+  "y": 30,
+  "k": 0.8
+ },
+ "env": {
+  "outside": 6,
+  "autoPeople": true,
+  "cycle": true,
+  "cloud": 0.35,
+  "outsideHum": 72,
+  "rooms": {
+   "Living room": {
+    "temp": 21,
+    "hum": 45,
+    "humBase": 45,
+    "lux": 150
+   },
+   "Kitchen": {
+    "temp": 18.5,
+    "hum": 52,
+    "humBase": 50,
+    "lux": 220
+   },
+   "Bedroom": {
+    "temp": 20,
+    "hum": 48,
+    "humBase": 48,
+    "lux": 20
+   },
+   "Workshop": {
+    "temp": 16,
+    "hum": 55,
+    "humBase": 55,
+    "lux": 300
+   }
+  }
+ }
+}

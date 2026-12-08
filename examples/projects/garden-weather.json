@@ -1,0 +1,144 @@
+{
+ "v": 1,
+ "meta": {
+  "title": "Garden weather station"
+ },
+ "nodes": [
+  {
+   "id": "router1",
+   "type": "router",
+   "x": 60,
+   "y": 200,
+   "props": {
+    "name": "Home router",
+    "ssid": "SmartHome",
+    "ip": "10.0.1.1",
+    "mask": "255.255.255.0",
+    "dhcpStart": 100,
+    "internet": true,
+    "power": true,
+    "pass": "password12345"
+   }
+  },
+  {
+   "id": "rpi1",
+   "type": "rpi",
+   "x": 60,
+   "y": 330,
+   "props": {
+    "name": "Raspberry Pi",
+    "hostname": "raspberrypi",
+    "ip": "10.0.1.10",
+    "power": true,
+    "photo": null,
+    "rules": [],
+    "services": {
+     "gotify": {
+      "on": false,
+      "port": 8080,
+      "token": ""
+     },
+     "mqtt": {
+      "on": true,
+      "port": 1883
+     },
+     "echo": {
+      "on": false,
+      "port": 8000
+     }
+    }
+   }
+  },
+  {
+   "id": "esp3",
+   "type": "esp",
+   "x": 380,
+   "y": 200,
+   "props": {
+    "name": "Garden",
+    "mac": "DC:4F:22:10:03:03",
+    "room": "Outdoors",
+    "rssi": -72,
+    "power": true,
+    "boardBtn": "D2",
+    "yaml": "esphome:\n  name: garden\n\nesp8266:\n  board: nodemcuv2\n\nlogger:\napi:\nota:\n  - platform: esphome\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n\nmqtt:\n  broker: 10.0.1.10\n  topic_prefix: home/garden\n\nsensor:\n  - platform: dht\n    pin: D2\n    model: DHT11\n    temperature:\n      name: \"Outdoor temperature\"\n    humidity:\n      name: \"Outdoor humidity\"\n    update_interval: 15s\n  - platform: adc\n    pin: A0\n    name: \"Outdoor light\"\n    update_interval: 15s\n    filters:\n      - multiply: 100\n    unit_of_measurement: \"%\"\n\ntext_sensor:\n  - platform: wifi_info\n    ip_address:\n      name: \"IP address\"\n"
+   }
+  },
+  {
+   "id": "dht2",
+   "type": "dht11",
+   "x": 760,
+   "y": 200,
+   "props": {
+    "name": "DHT11 outdoor",
+    "parent": "esp3",
+    "pin": "D2"
+   }
+  },
+  {
+   "id": "ldr1",
+   "type": "ldr",
+   "x": 760,
+   "y": 340,
+   "props": {
+    "name": "LDR outdoor",
+    "parent": "esp3",
+    "pin": "A0"
+   }
+  }
+ ],
+ "links": [
+  {
+   "id": "l0",
+   "a": "router1",
+   "b": "rpi1"
+  },
+  {
+   "id": "l1",
+   "a": "router1",
+   "b": "esp3"
+  }
+ ],
+ "secrets": {
+  "wifi_ssid": "SmartHome",
+  "wifi_password": "password12345"
+ },
+ "view": {
+  "x": 30,
+  "y": 30,
+  "k": 0.8
+ },
+ "env": {
+  "outside": 6,
+  "autoPeople": true,
+  "cycle": true,
+  "cloud": 0.35,
+  "outsideHum": 72,
+  "rooms": {
+   "Living room": {
+    "temp": 21,
+    "hum": 45,
+    "humBase": 45,
+    "lux": 150
+   },
+   "Kitchen": {
+    "temp": 18.5,
+    "hum": 52,
+    "humBase": 50,
+    "lux": 220
+   },
+   "Bedroom": {
+    "temp": 20,
+    "hum": 48,
+    "humBase": 48,
+    "lux": 20
+   },
+   "Workshop": {
+    "temp": 16,
+    "hum": 55,
+    "humBase": 55,
+    "lux": 300
+   }
+  }
+ }
+}

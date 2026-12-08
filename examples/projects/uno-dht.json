@@ -1,0 +1,75 @@
+{
+ "v": 1,
+ "meta": {
+  "title": "DHT11 temperature & humidity"
+ },
+ "nodes": [
+  {
+   "id": "u1",
+   "type": "uno",
+   "x": 60,
+   "y": 60,
+   "props": {
+    "name": "Arduino Uno",
+    "room": "Workshop",
+    "power": true,
+    "host": null,
+    "sketch": "#include <DHT.h>\n#define DHTPIN 2\n#define DHTTYPE DHT11\nDHT dht(DHTPIN, DHTTYPE);\n\nvoid setup() {\n  Serial.begin(9600);\n  dht.begin();\n}\n\nvoid loop() {\n  delay(2000);\n  float h = dht.readHumidity();\n  float t = dht.readTemperature();\n  if (isnan(h) || isnan(t)) {\n    Serial.println(\"Failed to read from DHT sensor!\");\n    return;\n  }\n  Serial.print(\"Humidity: \");\n  Serial.print(h);\n  Serial.print(\" %  Temperature: \");\n  Serial.print(t);\n  Serial.println(\" C\");\n}\n"
+   }
+  },
+  {
+   "id": "d1",
+   "type": "dht11",
+   "x": 420,
+   "y": 60,
+   "props": {
+    "name": "DHT11",
+    "parent": "u1",
+    "pin": "D2"
+   }
+  }
+ ],
+ "links": [],
+ "secrets": {
+  "wifi_ssid": "SmartHome",
+  "wifi_password": "password12345"
+ },
+ "view": {
+  "x": 30,
+  "y": 30,
+  "k": 0.8
+ },
+ "env": {
+  "outside": 6,
+  "autoPeople": true,
+  "cycle": true,
+  "cloud": 0.35,
+  "outsideHum": 72,
+  "rooms": {
+   "Living room": {
+    "temp": 21,
+    "hum": 45,
+    "humBase": 45,
+    "lux": 150
+   },
+   "Kitchen": {
+    "temp": 18.5,
+    "hum": 52,
+    "humBase": 50,
+    "lux": 220
+   },
+   "Bedroom": {
+    "temp": 20,
+    "hum": 48,
+    "humBase": 48,
+    "lux": 20
+   },
+   "Workshop": {
+    "temp": 16,
+    "hum": 55,
+    "humBase": 55,
+    "lux": 300
+   }
+  }
+ }
+}

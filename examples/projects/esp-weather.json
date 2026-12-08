@@ -1,0 +1,131 @@
+{
+ "v": 1,
+ "meta": {
+  "title": "Weather station with web UI"
+ },
+ "nodes": [
+  {
+   "id": "router1",
+   "type": "router",
+   "x": 60,
+   "y": 190,
+   "props": {
+    "name": "Home router",
+    "ssid": "SmartHome",
+    "pass": "password12345",
+    "ip": "10.0.1.1",
+    "mask": "255.255.255.0",
+    "dhcpStart": 100,
+    "internet": true,
+    "power": true
+   }
+  },
+  {
+   "id": "pc1",
+   "type": "pc",
+   "x": 60,
+   "y": 60,
+   "props": {
+    "name": "Computer",
+    "hostname": "pc-desktop",
+    "ip": "10.0.1.32",
+    "power": true,
+    "services": {
+     "gotify": {
+      "on": true,
+      "port": 80,
+      "token": ""
+     },
+     "mqtt": {
+      "on": false,
+      "port": 1883
+     },
+     "echo": {
+      "on": false,
+      "port": 8000
+     }
+    }
+   }
+  },
+  {
+   "id": "e1",
+   "type": "esp",
+   "x": 380,
+   "y": 60,
+   "props": {
+    "name": "Weather station",
+    "mac": "DC:4F:22:2C:33:3A",
+    "room": "Living room",
+    "rssi": -55,
+    "power": true,
+    "boardBtn": "D2",
+    "yaml": "esphome:\n  name: weather\n\nesp8266:\n  board: nodemcuv2\n\nlogger:\napi:\nota:\n  - platform: esphome\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n\nweb_server:\n  port: 80\n\nsensor:\n  - platform: dht\n    pin: D2\n    model: DHT11\n    temperature:\n      name: \"Temperature\"\n    humidity:\n      name: \"Humidity\"\n    update_interval: 10s\n"
+   }
+  },
+  {
+   "id": "d1",
+   "type": "dht11",
+   "x": 760,
+   "y": 60,
+   "props": {
+    "name": "DHT11",
+    "parent": "e1",
+    "pin": "D2"
+   }
+  }
+ ],
+ "links": [
+  {
+   "id": "l0",
+   "a": "router1",
+   "b": "e1"
+  },
+  {
+   "id": "l1",
+   "a": "router1",
+   "b": "pc1"
+  }
+ ],
+ "secrets": {
+  "wifi_ssid": "SmartHome",
+  "wifi_password": "password12345"
+ },
+ "view": {
+  "x": 30,
+  "y": 30,
+  "k": 0.8
+ },
+ "env": {
+  "outside": 6,
+  "autoPeople": true,
+  "cycle": true,
+  "cloud": 0.35,
+  "outsideHum": 72,
+  "rooms": {
+   "Living room": {
+    "temp": 21,
+    "hum": 45,
+    "humBase": 45,
+    "lux": 150
+   },
+   "Kitchen": {
+    "temp": 18.5,
+    "hum": 52,
+    "humBase": 50,
+    "lux": 220
+   },
+   "Bedroom": {
+    "temp": 20,
+    "hum": 48,
+    "humBase": 48,
+    "lux": 20
+   },
+   "Workshop": {
+    "temp": 16,
+    "hum": 55,
+    "humBase": 55,
+    "lux": 300
+   }
+  }
+ }
+}
