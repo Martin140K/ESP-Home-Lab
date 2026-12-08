@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ESP Home Lab – Examples</title>
+<base target="_self">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
 /* ===== STANDALONE PREVIEW ONLY (the app already defines these – delete this block when integrating) ===== */
@@ -12,6 +13,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--g);outline-offset:1px}
 .btn{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:7px;border:1px solid var(--line2);background:var(--panel2);font-weight:500;font-size:12.5px;white-space:nowrap}
 .btn:hover{background:var(--panel3);border-color:#4a4f60}.btn.pri{background:var(--g);border-color:var(--g);color:#06210f;font-weight:600}.btn.pri:hover{background:#43e08b}
+.btn{text-decoration:none;color:var(--fg)}
 .btn.sm{padding:3px 8px;font-size:12px}
 .badge{display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:600;background:var(--panel3);color:var(--muted)}
 .badge.on{background:var(--gd);color:var(--g)}.badge.warn{background:rgba(240,183,62,.14);color:var(--warn)}.badge.err{background:rgba(255,99,112,.14);color:var(--err)}
@@ -61,6 +63,10 @@ input.inp{background:var(--bg);border:1px solid var(--line2);border-radius:7px;p
    closeModal, toast, save, SKETCH_EX, skOf.  Without them it runs as a preview.
    ================================================================ */
 (function(){
+/* ---- CONFIG (folder layout: /index.html = app, /examples/index.html = this page, /examples/projects/*.json) ---- */
+const APP_URL='../';            // where the app lives, relative to this page
+const STORE='espLab.v1';        // localStorage key the app already reads in startApp()
+const INAPP=typeof loadScene==='function'&&typeof newNode==='function'; // true when pasted into the app itself
 const A=window; // inside the app these are globals (function declarations / consts in the same script scope)
 const hh=(typeof h==='function')?h:function(tag,at,...kids){const e=document.createElement(tag);for(const k in (at||{})){const v=at[k];if(v==null||v===false)continue;if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k==='html')e.innerHTML=v;else e.setAttribute(k,v===true?'':v);}for(const c of kids.flat(3)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(c));}return e;};
 const icon=t=>(typeof ico==='function')?ico(t):'';
@@ -102,234 +108,22 @@ function thumbSvg(types){const hub=types.find(t=>HUBS.includes(t))||types[0],res
    parts: [type,id,x,y,props]  (props.parent = id of the board/relay it is wired to)
    net:   ids connected to the router (Wi-Fi / Ethernet) */
 const EX=[
-/* real projects – full scenes stored as JSON files (see /projects). src = URL, or put the object into data:{…} */
-{id:'smart-doorbell',cat:'Projects',lvl:'Intermediate',title:'Smart doorbell',desc:'Button on an ESP8266 sends a Gotify push to the computer and lights the door LED for three seconds.',tags:['ESPHome','Gotify','HTTP'],src:'projects/smart-doorbell.json',show:['esp','button','led','pc']},
-{id:'kitchen-thermostat',cat:'Projects',lvl:'Advanced',title:'Kitchen thermostat',desc:'DHT11 + PIR + relay-switched heater, data over MQTT to a Raspberry Pi that alerts you via Gotify when it gets cold.',tags:['MQTT','Raspberry Pi','Relay','Automation'],src:'projects/kitchen-thermostat.json',show:['esp','dht11','relay','heater']},
-{id:'garden-weather',cat:'Projects',lvl:'Intermediate',title:'Garden weather station',desc:'Outdoor ESP8266 with DHT11 and an LDR, published over MQTT. Use the Pi’s Dashboard and Charts tabs; change weather in Environment.',tags:['MQTT','Outdoors','ADC'],src:'projects/garden-weather.json',show:['esp','dht11','ldr','rpi']},
-{id:'uno-blink',cat:'Arduino',lvl:'Beginner',title:'Blink',desc:'The classic first sketch: toggles an LED on pin 13 every half second.',tags:['Arduino Uno','LED'],
- parts:[['uno','u1',60,60,{name:'Arduino Uno',sketch:'blink'}],['led','l1',420,60,{name:'LED',parent:'u1',pin:'D13'}]]},
-{id:'uno-button',cat:'Arduino',lvl:'Beginner',title:'Button controls LED',desc:'Reads a push button with INPUT_PULLUP and mirrors it to an LED.',tags:['Arduino Uno','Button','LED'],
- parts:[['uno','u1',60,60,{name:'Arduino Uno',sketch:'button'}],['button','b1',420,40,{name:'Button',parent:'u1',pin:'D2',wiring:'gnd'}],['led','l1',420,200,{name:'LED',parent:'u1',pin:'D13'}]]},
-{id:'uno-dht',cat:'Arduino',lvl:'Beginner',title:'DHT11 temperature & humidity',desc:'Prints temperature and humidity to the Serial Monitor every two seconds.',tags:['Arduino Uno','DHT11','Serial'],
- parts:[['uno','u1',60,60,{name:'Arduino Uno',sketch:'dht'}],['dht11','d1',420,60,{name:'DHT11',parent:'u1',pin:'D2'}]]},
-{id:'uno-smoke',cat:'Arduino',lvl:'Intermediate',title:'Smoke alarm',desc:'An MQ-2 gas sensor on A0 sounds a buzzer when the level passes a threshold. Raise the gas level in the sensor’s properties.',tags:['Arduino Uno','MQ-2','Buzzer'],
- parts:[['uno','u1',60,60,{name:'Arduino Uno',sketch:'smoke'}],['mq2','m1',420,40,{name:'MQ-2',parent:'u1',pin:'A0'}],['buzzer','z1',420,200,{name:'Buzzer',parent:'u1',pin:'D8'}]]},
-{id:'esp-led',cat:'ESP8266',lvl:'Beginner',title:'Button toggles LED',desc:'An ESPHome light on a PWM output, toggled by a push button. Also controllable from the Entities tab.',tags:['ESPHome','Button','LED'],
- net:['e1'],parts:[['esp','e1',380,60,{name:'ESP8266',room:'Living room',yaml:`esphome:
-  name: led-button
-
-esp8266:
-  board: nodemcuv2
-
-logger:
-api:
-ota:
-  - platform: esphome
-
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
-
-output:
-  - platform: esp8266_pwm
-    pin: D5
-    id: led_out
-
-light:
-  - platform: monochromatic
-    output: led_out
-    name: "LED"
-    id: led
-
-binary_sensor:
-  - platform: gpio
-    pin: D1
-    name: "Button"
-    on_press:
-      then:
-        - light.toggle: led
-`}],['button','b1',760,40,{name:'Button',parent:'e1',pin:'D1'}],['led','l1',760,200,{name:'LED',parent:'e1',pin:'D5'}]]},
-{id:'esp-weather',cat:'ESP8266',lvl:'Beginner',title:'Weather station with web UI',desc:'A DHT11 published through the ESP’s built-in web server. Open the Web UI tab or curl it from the computer.',tags:['ESPHome','DHT11','Web server'],
- net:['e1','pc1'],parts:[['pc','pc1',60,60,{name:'Computer',hostname:'pc-desktop'}],['esp','e1',380,60,{name:'Weather station',room:'Living room',yaml:`esphome:
-  name: weather
-
-esp8266:
-  board: nodemcuv2
-
-logger:
-api:
-ota:
-  - platform: esphome
-
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
-
-web_server:
-  port: 80
-
-sensor:
-  - platform: dht
-    pin: D2
-    model: DHT11
-    temperature:
-      name: "Temperature"
-    humidity:
-      name: "Humidity"
-    update_interval: 10s
-`}],['dht11','d1',760,60,{name:'DHT11',parent:'e1',pin:'D2'}]]},
-{id:'esp-motion',cat:'ESP8266',lvl:'Intermediate',title:'Motion alert → Gotify',desc:'A PIR sensor sends a push notification to the computer’s Gotify server over HTTP.',tags:['ESPHome','PIR','Gotify'],
- net:['e1','pc1'],parts:[['pc','pc1',60,60,{name:'Computer',hostname:'pc-gotify'}],['esp','e1',380,60,{name:'Hallway',room:'Living room',yaml:`esphome:
-  name: hallway
-
-esp8266:
-  board: nodemcuv2
-
-logger:
-api:
-ota:
-  - platform: esphome
-
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
-
-http_request:
-  timeout: 5s
-  verify_ssl: false
-
-binary_sensor:
-  - platform: gpio
-    pin: D6
-    name: "Motion"
-    device_class: motion
-    filters:
-      - delayed_off: 5s
-    on_press:
-      then:
-        - http_request.post:
-            url: "http://10.0.1.32:80/message?token=simulation"
-            request_headers:
-              Content-Type: "application/json"
-            json:
-              title: "Motion in the hallway"
-              message: "PIR detected movement."
-`}],['pir','p1',760,60,{name:'PIR motion',parent:'e1',pin:'D6'}]]},
-{id:'esp-thermostat',cat:'ESP8266',lvl:'Intermediate',title:'Thermostat with relay',desc:'Switches a 1.8 kW heater through a relay when the DHT11 reads below 21 °C. Lower the room temperature in Environment.',tags:['ESPHome','Relay','Heater','Lambda'],
- net:['e1'],parts:[['esp','e1',380,60,{name:'Thermostat',room:'Kitchen',yaml:`esphome:
-  name: thermostat
-
-esp8266:
-  board: nodemcuv2
-
-logger:
-api:
-ota:
-  - platform: esphome
-
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
-
-sensor:
-  - platform: dht
-    pin: D2
-    model: DHT11
-    temperature:
-      name: "Temperature"
-      id: temperature
-    update_interval: 10s
-
-switch:
-  - platform: gpio
-    pin: D7
-    id: heating
-    name: "Heating"
-
-interval:
-  - interval: 15s
-    then:
-      - if:
-          condition:
-            lambda: 'return id(temperature).state < 21;'
-          then:
-            - switch.turn_on: heating
-          else:
-            - switch.turn_off: heating
-`}],['dht11','d1',760,60,{name:'DHT11',parent:'e1',pin:'D2'}],['relay','r1',760,220,{name:'Heating relay',parent:'e1',pin:'D7'}],['heater','h1',1010,220,{name:'1.8 kW heater',parent:'r1'}]]},
-{id:'esp32-light',cat:'ESP32',lvl:'Beginner',title:'ESP32 LED with web server',desc:'Control an LED on GPIO4 from the ESP32’s web server and the Entities tab.',tags:['ESP32','LED','Web server'],
- net:['e1'],parts:[['esp32','e1',380,60,{name:'ESP32',room:'Workshop',yaml:`esphome:
-  name: esp32-light
-
-esp32:
-  board: esp32dev
-  framework:
-    type: arduino
-
-logger:
-api:
-ota:
-  - platform: esphome
-
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
-
-web_server:
-  port: 80
-
-output:
-  - platform: ledc
-    pin: GPIO4
-    id: led_out
-
-light:
-  - platform: monochromatic
-    output: led_out
-    name: "LED"
-`}],['led','l1',760,60,{name:'LED',parent:'e1',pin:'GPIO4'}]]},
-{id:'net-mqtt',cat:'Network',lvl:'Advanced',title:'MQTT sensor + alert rule',desc:'The Raspberry Pi runs an MQTT broker with a rule: if the kitchen drops below 17 °C, it sends a Gotify notification to the computer.',tags:['MQTT','Raspberry Pi','Automation'],
- net:['e1','rpi1','pc1'],parts:[['pc','pc1',60,40,{name:'Computer',hostname:'pc-gotify'}],['rpi','rpi1',60,300,{name:'Raspberry Pi',hostname:'raspberrypi',rules:[{id:'r1',on:true,topic:'home/kitchen/sensor/temperature/state',op:'<',val:'17',act:'http',method:'POST',target:'http://10.0.1.32:80/message?token=simulation',payload:'{"title":"Kitchen is cooling down","message":"Temperature {{value}} °C"}',cool:60}]}],['esp','e1',420,140,{name:'Kitchen',room:'Kitchen',yaml:`esphome:
-  name: kitchen
-
-esp8266:
-  board: nodemcuv2
-
-logger:
-api:
-ota:
-  - platform: esphome
-
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
-
-mqtt:
-  broker: 10.0.1.10
-  topic_prefix: home/kitchen
-
-sensor:
-  - platform: dht
-    pin: D2
-    model: DHT11
-    temperature:
-      name: "Temperature"
-      id: temperature
-    update_interval: 10s
-`}],['dht11','d1',800,140,{name:'DHT11',parent:'e1',pin:'D2'}]]}
+{"id":"smart-doorbell","cat":"Projects","lvl":"Intermediate","title":"Smart doorbell","desc":"Button on an ESP8266 sends a Gotify push to the computer and lights the door LED for three seconds.","tags":["ESPHome","Gotify","HTTP"],"src":"projects/smart-doorbell.json","show":["esp","button","led","pc"]},
+{"id":"kitchen-thermostat","cat":"Projects","lvl":"Advanced","title":"Kitchen thermostat","desc":"DHT11 + PIR + relay-switched heater, data over MQTT to a Raspberry Pi that alerts you via Gotify when it gets cold.","tags":["MQTT","Raspberry Pi","Relay","Automation"],"src":"projects/kitchen-thermostat.json","show":["esp","dht11","relay","heater"]},
+{"id":"garden-weather","cat":"Projects","lvl":"Intermediate","title":"Garden weather station","desc":"Outdoor ESP8266 with DHT11 and an LDR, published over MQTT. Use the Pi’s Dashboard and Charts tabs; change weather in Environment.","tags":["MQTT","Outdoors","ADC"],"src":"projects/garden-weather.json","show":["esp","dht11","ldr","rpi"]},
+{"id":"uno-blink","cat":"Arduino","lvl":"Beginner","title":"Blink","desc":"The classic first sketch: toggles an LED on pin 13 every half second.","tags":["Arduino Uno","LED"],"src":"projects/uno-blink.json","show":["uno","led"]},
+{"id":"uno-button","cat":"Arduino","lvl":"Beginner","title":"Button controls LED","desc":"Reads a push button with INPUT_PULLUP and mirrors it to an LED.","tags":["Arduino Uno","Button","LED"],"src":"projects/uno-button.json","show":["uno","button","led"]},
+{"id":"uno-dht","cat":"Arduino","lvl":"Beginner","title":"DHT11 temperature & humidity","desc":"Prints temperature and humidity to the Serial Monitor every two seconds.","tags":["Arduino Uno","DHT11","Serial"],"src":"projects/uno-dht.json","show":["uno","dht11"]},
+{"id":"uno-smoke","cat":"Arduino","lvl":"Intermediate","title":"Smoke alarm","desc":"An MQ-2 gas sensor on A0 sounds a buzzer when the level passes a threshold. Raise the gas level in the sensor’s properties.","tags":["Arduino Uno","MQ-2","Buzzer"],"src":"projects/uno-smoke.json","show":["uno","mq2","buzzer"]},
+{"id":"esp-led","cat":"ESP8266","lvl":"Beginner","title":"Button toggles LED","desc":"An ESPHome light on a PWM output, toggled by a push button. Also controllable from the Entities tab.","tags":["ESPHome","Button","LED"],"src":"projects/esp-led.json","show":["esp","button","led"]},
+{"id":"esp-weather","cat":"ESP8266","lvl":"Beginner","title":"Weather station with web UI","desc":"A DHT11 published through the ESP’s built-in web server. Open the Web UI tab or curl it from the computer.","tags":["ESPHome","DHT11","Web server"],"src":"projects/esp-weather.json","show":["pc","esp","dht11"]},
+{"id":"esp-motion","cat":"ESP8266","lvl":"Intermediate","title":"Motion alert → Gotify","desc":"A PIR sensor sends a push notification to the computer’s Gotify server over HTTP.","tags":["ESPHome","PIR","Gotify"],"src":"projects/esp-motion.json","show":["pc","esp","pir"]},
+{"id":"esp-thermostat","cat":"ESP8266","lvl":"Intermediate","title":"Thermostat with relay","desc":"Switches a 1.8 kW heater through a relay when the DHT11 reads below 21 °C. Lower the room temperature in Environment.","tags":["ESPHome","Relay","Heater","Lambda"],"src":"projects/esp-thermostat.json","show":["esp","dht11","relay","heater"]},
+{"id":"esp32-light","cat":"ESP32","lvl":"Beginner","title":"ESP32 LED with web server","desc":"Control an LED on GPIO4 from the ESP32’s web server and the Entities tab.","tags":["ESP32","LED","Web server"],"src":"projects/esp32-light.json","show":["esp32","led"]},
+{"id":"net-mqtt","cat":"Network","lvl":"Advanced","title":"MQTT sensor + alert rule","desc":"The Raspberry Pi runs an MQTT broker with a rule: if the kitchen drops below 17 °C, it sends a Gotify notification to the computer.","tags":["MQTT","Raspberry Pi","Automation"],"src":"projects/net-mqtt.json","show":["pc","rpi","esp","dht11"]}
 ];
 const CATS=['All','Projects','Arduino','ESP8266','ESP32','Network'];
 const LVC={Beginner:'on',Intermediate:'warn',Advanced:'err'};
-
-/* ---- scene builder (same structure as defaultScene()) ---- */
-function build(ex){
-  const sc={v:1,nodes:[],links:[],secrets:{wifi_ssid:'SmartHome',wifi_password:'password12345'},view:{x:30,y:30,k:.8},
-    env:{outside:6,autoPeople:true,rooms:{'Living room':{temp:21,hum:45,humBase:45,lux:150},'Kitchen':{temp:18.5,hum:52,humBase:50,lux:220},'Bedroom':{temp:20,hum:48,humBase:48,lux:20},'Workshop':{temp:16,hum:55,humBase:55,lux:300}}}};
-  const mk=(type,id,x,y,props)=>{const n=newNode(type,x,y,id);Object.assign(n.props,props||{});if(type==='uno'&&props&&props.sketch&&SKETCH_EX[props.sketch])n.props.sketch=SKETCH_EX[props.sketch];sc.nodes.push(n);};
-  if(ex.net){mk('router','router1',60,(ex.parts.some(p=>p[1]==='pc1')?190:330),{name:'Home router'});
-    ex.net.forEach((id,i)=>sc.links.push({id:'l'+i,a:'router1',b:id}));}
-  ex.parts.forEach(p=>mk(...p));
-  return sc;}
 
 /* ---- UI ---- */
 const st={cat:'All',q:''};let root=null,grid,count,chips;
@@ -356,23 +150,29 @@ function validateScene(d){
   d.v=1;return d;}
 async function fetchProject(ex){
   if(ex.data)return validateScene(JSON.parse(JSON.stringify(ex.data)));
-  let r;try{r=await fetch(ex.src,{cache:'no-cache'});}catch(e){throw new Error('Cannot reach '+ex.src+' (open the app over http/https, not file://)');}
+  let r;try{r=await fetch(ex.src,{cache:'no-cache'});}catch(e){throw new Error('Cannot reach '+ex.src+' (serve the folder over http/https, not file://)');}
   if(!r.ok)throw new Error('Could not load '+ex.src+' (HTTP '+r.status+')');
   let d;try{d=await r.json();}catch(e){throw new Error(ex.src+' is not valid JSON');}
   return validateScene(d);}
 function say(t,m,type){typeof toast==='function'?toast(t,m,type):alert(t+(m?'\n'+m:''));}
+const goBack=()=>{INAPP?EXP.close():(location.href=APP_URL);};
+function handoff(sc,name){ // separate-page mode: save as the current scene, then return to the app
+  try{localStorage.setItem(STORE,JSON.stringify(sc));localStorage.setItem('espLab.fit','1');}
+  catch(e){say('Could not save the scene',e.message,'err');return;}
+  location.href=APP_URL;}
+function hasWork(){try{const r=JSON.parse(localStorage.getItem(STORE)||'null');return !!(r&&r.nodes&&r.nodes.length);}catch(e){return false;}}
 function ask(ex){
-  if(typeof modal!=='function'||typeof S==='undefined'||!S.nodes.length){open_(ex);return;}
+  if(!INAPP){if(!hasWork()||confirm('Open “'+ex.title+'”? Your current scene in the app will be replaced.'))open_(ex);return;}
+  if(typeof S==='undefined'||!S.nodes.length){open_(ex);return;}
   modal('Open “'+ex.title+'”?',hh('p',{style:'margin:0;color:var(--muted)'},'The current scene will be replaced. Use Export or save it to your profile first if you want to keep it.'),
     [hh('button',{class:'btn',onclick:closeModal},'Cancel'),hh('button',{class:'btn pri',onclick:()=>{closeModal();open_(ex);}},'Open example')]);}
 async function open_(ex){
-  if(typeof loadScene!=='function'||typeof newNode!=='function'){
-    try{const d=(ex.src||ex.data)?await fetchProject(ex):build(ex);alert('Preview: would load “'+ex.title+'” ('+d.nodes.length+' nodes).');}catch(e){alert(e.message);}return;}
-  try{const sc=(ex.src||ex.data)?await fetchProject(ex):build(ex);
+  try{const sc=await fetchProject(ex);
+    if(!INAPP){handoff(sc,ex.title);return;}
     loadScene(sc);if(typeof save==='function')save();EXP.close();setTimeout(()=>{typeof fitView==='function'&&fitView();},60);say('Example loaded',ex.title);}
   catch(e){say('Could not open example',e.message,'err');}}
 function importFile(file){const rd=new FileReader();rd.onload=()=>{try{const sc=validateScene(JSON.parse(rd.result));
-  if(typeof loadScene!=='function'){alert('Preview: valid scene, '+sc.nodes.length+' nodes.');return;}
+  if(!INAPP){if(!hasWork()||confirm('Your current scene in the app will be replaced. Continue?'))handoff(sc,file.name);return;}
   loadScene(sc);typeof save==='function'&&save();EXP.close();setTimeout(()=>{typeof fitView==='function'&&fitView();},60);say('Project loaded',file.name);}
   catch(e){say('Import failed',e.message,'err');}};rd.readAsText(file);}
 function mount(){const host=document.getElementById('stage');
@@ -381,7 +181,7 @@ function mount(){const host=document.getElementById('stage');
   chips=CATS.map(c=>{const n=c==='All'?EX.length:EX.filter(e=>e.cat===c).length;const b=hh('button',{class:'ex-chip','data-c':c},c,hh('small',{},n));b.addEventListener('click',()=>{st.cat=c;draw();});return b;});
   grid=hh('div',{class:'ex-grid'});count=hh('div',{class:'ex-count'});
   root=hh('div',{id:'exp',hidden:true},
-    hh('div',{class:'ex-bar'},hh('button',{class:'btn',onclick:()=>EXP.close()},'← Back to canvas'),hh('h2',{},'Examples'),hh('span',{class:'sp'}),search,hh('label',{class:'btn',title:'Load a scene from a .json file'},'Import JSON…',(()=>{const f=hh('input',{type:'file',accept:'application/json',hidden:true});f.addEventListener('change',()=>{if(f.files[0])importFile(f.files[0]);f.value='';});return f;})())),
+    hh('div',{class:'ex-bar'},hh('a',{class:'btn',href:INAPP?'#':APP_URL,onclick:e=>{if(INAPP){e.preventDefault();EXP.close();}}},'← Back to canvas'),hh('h2',{},'Examples'),hh('span',{class:'sp'}),search,hh('label',{class:'btn',title:'Load a scene from a .json file'},'Import JSON…',(()=>{const f=hh('input',{type:'file',accept:'application/json',hidden:true});f.addEventListener('change',()=>{if(f.files[0])importFile(f.files[0]);f.value='';});return f;})())),
     hh('div',{class:'ex-tools'},chips),
     hh('div',{class:'ex-body'},count,grid));
   host.append(root);draw();}
