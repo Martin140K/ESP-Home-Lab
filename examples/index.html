@@ -109,9 +109,9 @@ const EMBED={"esp-led":{"v":1,"meta":{"title":"Button toggles LED"},"nodes":[{"i
    parts: [type,id,x,y,props]  (props.parent = id of the board/relay it is wired to)
    net:   ids connected to the router (Wi-Fi / Ethernet) */
 const EX=[
-{"id":"smart-doorbell","cat":"Projects","lvl":"Intermediate","title":"Smart doorbell","desc":"Button on an ESP8266 sends a Gotify push to the computer and lights the door LED for three seconds.","tags":["ESPHome","Gotify","HTTP"],"src":"projects/smart-doorbell.json","show":["esp","button","led","pc"]},
-{"id":"kitchen-thermostat","cat":"Projects","lvl":"Advanced","title":"Kitchen thermostat","desc":"DHT11 + PIR + relay-switched heater, data over MQTT to a Raspberry Pi that alerts you via Gotify when it gets cold.","tags":["MQTT","Raspberry Pi","Relay","Automation"],"src":"projects/kitchen-thermostat.json","show":["esp","dht11","relay","heater"]},
-{"id":"garden-weather","cat":"Projects","lvl":"Intermediate","title":"Garden weather station","desc":"Outdoor ESP8266 with DHT11 and an LDR, published over MQTT. Use the Pi’s Dashboard and Charts tabs; change weather in Environment.","tags":["MQTT","Outdoors","ADC"],"src":"projects/garden-weather.json","show":["esp","dht11","ldr","rpi"]},
+{"id":"smart-doorbell","cat":"ESP8266","lvl":"Intermediate","title":"Smart doorbell","desc":"Button on an ESP8266 sends a Gotify push to the computer and lights the door LED for three seconds.","tags":["ESPHome","Gotify","HTTP"],"src":"projects/smart-doorbell.json","show":["esp","button","led","pc"]},
+{"id":"kitchen-thermostat","cat":"ESP8266","lvl":"Advanced","title":"Kitchen thermostat","desc":"DHT11 + PIR + relay-switched heater, data over MQTT to a Raspberry Pi that alerts you via Gotify when it gets cold.","tags":["MQTT","Raspberry Pi","Relay","Automation"],"src":"projects/kitchen-thermostat.json","show":["esp","dht11","relay","heater"]},
+{"id":"garden-weather","cat":"ESP8266","lvl":"Intermediate","title":"Garden weather station","desc":"Outdoor ESP8266 with DHT11 and an LDR, published over MQTT. Use the Pi’s Dashboard and Charts tabs; change weather in Environment.","tags":["MQTT","Outdoors","ADC"],"src":"projects/garden-weather.json","show":["esp","dht11","ldr","rpi"]},
 {"id":"uno-blink","cat":"Arduino","lvl":"Beginner","title":"Blink","desc":"The classic first sketch: toggles an LED on pin 13 every half second.","tags":["Arduino Uno","LED"],"src":"projects/uno-blink.json","show":["uno","led"]},
 {"id":"uno-button","cat":"Arduino","lvl":"Beginner","title":"Button controls LED","desc":"Reads a push button with INPUT_PULLUP and mirrors it to an LED.","tags":["Arduino Uno","Button","LED"],"src":"projects/uno-button.json","show":["uno","button","led"]},
 {"id":"uno-dht","cat":"Arduino","lvl":"Beginner","title":"DHT11 temperature & humidity","desc":"Prints temperature and humidity to the Serial Monitor every two seconds.","tags":["Arduino Uno","DHT11","Serial"],"src":"projects/uno-dht.json","show":["uno","dht11"]},
@@ -123,7 +123,7 @@ const EX=[
 {"id":"esp32-light","cat":"ESP32","lvl":"Beginner","title":"ESP32 LED with web server","desc":"Control an LED on GPIO4 from the ESP32’s web server and the Entities tab.","tags":["ESP32","LED","Web server"],"src":"projects/esp32-light.json","show":["esp32","led"]},
 {"id":"net-mqtt","cat":"Network","lvl":"Advanced","title":"MQTT sensor + alert rule","desc":"The Raspberry Pi runs an MQTT broker with a rule: if the kitchen drops below 17 °C, it sends a Gotify notification to the computer.","tags":["MQTT","Raspberry Pi","Automation"],"src":"projects/net-mqtt.json","show":["pc","rpi","esp","dht11"]}
 ];
-const CATS=['All','Projects','Arduino','ESP8266','ESP32','Network'];
+const CATS=['All','Arduino','ESP8266','ESP32','Network'];
 const LVC={Beginner:'on',Intermediate:'warn',Advanced:'err'};
 
 /* ---- UI ---- */
