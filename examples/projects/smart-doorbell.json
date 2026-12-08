@@ -82,7 +82,7 @@
     "name": "Door LED",
     "parent": "esp1",
     "pin": "D5",
-    "color": "#ffd166"
+    "color": "#ff0000"
    }
   }
  ],
