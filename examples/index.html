@@ -130,7 +130,7 @@ const EX=[
 {"id": "mqtt-multiroom", "cat": "Network", "lvl": "Advanced", "title": "MQTT multi-room monitor", "desc": "Three ESPs report to a Raspberry Pi broker. A rule switches the workshop fan on above 24 °C and off below 22 °C. Use the Pi’s Dashboard and Charts tabs.", "tags": ["MQTT", "3× ESP", "Raspberry Pi", "Automation"], "show": ["rpi", "esp", "dht11", "fan"], "src": "projects/mqtt-multiroom.json"},
 {"id": "safety-station", "cat": "ESP8266", "lvl": "Advanced", "title": "Fire, gas & leak safety station", "desc": "One ESP with DHT11, MQ-2, flame and water sensors drives an alarm buzzer and LED from a single lambda. Trigger each hazard on its card.", "tags": ["ESPHome", "5 sensors", "MQ-2", "Flame", "Alarm"], "show": ["esp", "mq2", "flame", "water"], "src": "projects/safety-station.json"}
 ];
-const CATS=['All','Arduino','ESP8266','ESP32','Network'];
+const CATS=['All','Arduino','ESP8266','ESP32','Network',"Home Assistant"];
 const LVC={Beginner:'on',Intermediate:'warn',Advanced:'err'};
 
 /* ---- UI ---- */
