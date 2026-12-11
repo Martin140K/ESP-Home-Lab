@@ -1,0 +1,265 @@
+{
+ "v": 1,
+ "meta": {
+  "title": "MQTT multi-room monitor"
+ },
+ "nodes": [
+  {
+   "id": "router1",
+   "type": "router",
+   "x": 60,
+   "y": 70,
+   "props": {
+    "name": "Home router",
+    "ssid": "SmartHome",
+    "ip": "10.0.1.1",
+    "mask": "255.255.255.0",
+    "dhcpStart": 100,
+    "internet": true,
+    "power": true,
+    "pass": "password12345"
+   }
+  },
+  {
+   "id": "rpi1",
+   "type": "rpi",
+   "x": 60,
+   "y": 300,
+   "props": {
+    "name": "Raspberry Pi",
+    "hostname": "raspberrypi",
+    "ip": "10.0.1.10",
+    "power": true,
+    "photo": null,
+    "rules": [
+     {
+      "id": "r1",
+      "on": true,
+      "topic": "home/workshop/sensor/temperature/state",
+      "op": ">",
+      "val": "24",
+      "act": "mqtt",
+      "target": "home/workshop/switch/fan/command",
+      "payload": "ON",
+      "cool": 10
+     },
+     {
+      "id": "r2",
+      "on": true,
+      "topic": "home/workshop/sensor/temperature/state",
+      "op": "<",
+      "val": "22",
+      "act": "mqtt",
+      "target": "home/workshop/switch/fan/command",
+      "payload": "OFF",
+      "cool": 10
+     }
+    ],
+    "services": {
+     "gotify": {
+      "on": false,
+      "port": 8080,
+      "token": ""
+     },
+     "mqtt": {
+      "on": true,
+      "port": 1883
+     },
+     "echo": {
+      "on": false,
+      "port": 8000
+     }
+    }
+   }
+  },
+  {
+   "id": "esp1",
+   "type": "esp",
+   "x": 420,
+   "y": 40,
+   "props": {
+    "name": "Kitchen",
+    "mac": "DC:4F:22:30:09:3F",
+    "room": "Kitchen",
+    "rssi": -55,
+    "power": true,
+    "boardBtn": "D2",
+    "yaml": "esphome:\n  name: kitchen\n  friendly_name: Kitchen\n\nesp8266:\n  board: nodemcuv2\n\nlogger:\napi:\nota:\n  - platform: esphome\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n\nmqtt:\n  broker: 10.0.1.10\n  topic_prefix: home/kitchen\n\nsensor:\n  - platform: dht\n    pin: D2\n    model: DHT11\n    temperature:\n      name: \"Temperature\"\n      id: temperature\n    humidity:\n      name: \"Humidity\"\n      id: humidity\n    update_interval: 10s\n\nbinary_sensor:\n  - platform: gpio\n    pin: D6\n    name: \"Motion\"\n    device_class: motion\n"
+   }
+  },
+  {
+   "id": "dht1",
+   "type": "dht11",
+   "x": 800,
+   "y": 40,
+   "props": {
+    "name": "DHT11 kitchen",
+    "parent": "esp1",
+    "pin": "D2"
+   }
+  },
+  {
+   "id": "pir1",
+   "type": "pir",
+   "x": 800,
+   "y": 170,
+   "props": {
+    "name": "PIR kitchen",
+    "parent": "esp1",
+    "pin": "D6",
+    "auto": true
+   }
+  },
+  {
+   "id": "esp2",
+   "type": "esp",
+   "x": 420,
+   "y": 340,
+   "props": {
+    "name": "Bedroom",
+    "mac": "DC:4F:22:30:0A:46",
+    "room": "Bedroom",
+    "rssi": -55,
+    "power": true,
+    "boardBtn": "D2",
+    "yaml": "esphome:\n  name: bedroom\n  friendly_name: Bedroom\n\nesp8266:\n  board: nodemcuv2\n\nlogger:\napi:\nota:\n  - platform: esphome\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n\nmqtt:\n  broker: 10.0.1.10\n  topic_prefix: home/bedroom\n\nsensor:\n  - platform: dht\n    pin: D2\n    model: DHT11\n    temperature:\n      name: \"Temperature\"\n      id: temperature\n    humidity:\n      name: \"Humidity\"\n      id: humidity\n    update_interval: 10s\n  - platform: adc\n    pin: A0\n    name: \"Illuminance\"\n    update_interval: 10s\n    filters:\n      - multiply: 100\n    unit_of_measurement: \"%\"\n"
+   }
+  },
+  {
+   "id": "dht2",
+   "type": "dht11",
+   "x": 800,
+   "y": 340,
+   "props": {
+    "name": "DHT11 bedroom",
+    "parent": "esp2",
+    "pin": "D2"
+   }
+  },
+  {
+   "id": "ldr1",
+   "type": "ldr",
+   "x": 800,
+   "y": 470,
+   "props": {
+    "name": "LDR bedroom",
+    "parent": "esp2",
+    "pin": "A0"
+   }
+  },
+  {
+   "id": "esp3",
+   "type": "esp",
+   "x": 420,
+   "y": 640,
+   "props": {
+    "name": "Workshop",
+    "mac": "DC:4F:22:30:0B:4D",
+    "room": "Workshop",
+    "rssi": -55,
+    "power": true,
+    "boardBtn": "D2",
+    "yaml": "esphome:\n  name: workshop\n  friendly_name: Workshop\n\nesp8266:\n  board: nodemcuv2\n\nlogger:\napi:\nota:\n  - platform: esphome\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n\nmqtt:\n  broker: 10.0.1.10\n  topic_prefix: home/workshop\n\nsensor:\n  - platform: dht\n    pin: D2\n    model: DHT11\n    temperature:\n      name: \"Temperature\"\n      id: temperature\n    humidity:\n      name: \"Humidity\"\n      id: humidity\n    update_interval: 10s\n\nswitch:\n  - platform: gpio\n    pin: D7\n    id: fan\n    name: \"Fan\"\n"
+   }
+  },
+  {
+   "id": "dht3",
+   "type": "dht11",
+   "x": 800,
+   "y": 640,
+   "props": {
+    "name": "DHT11 workshop",
+    "parent": "esp3",
+    "pin": "D2"
+   }
+  },
+  {
+   "id": "rl1",
+   "type": "relay",
+   "x": 800,
+   "y": 770,
+   "props": {
+    "name": "Fan relay",
+    "parent": "esp3",
+    "pin": "D7",
+    "active": "high"
+   }
+  },
+  {
+   "id": "fan1",
+   "type": "fan",
+   "x": 1050,
+   "y": 770,
+   "props": {
+    "name": "Workshop fan",
+    "parent": "rl1",
+    "pin": null,
+    "watts": 40
+   }
+  }
+ ],
+ "links": [
+  {
+   "id": "l0",
+   "a": "router1",
+   "b": "rpi1"
+  },
+  {
+   "id": "l1",
+   "a": "router1",
+   "b": "esp1"
+  },
+  {
+   "id": "l2",
+   "a": "router1",
+   "b": "esp2"
+  },
+  {
+   "id": "l3",
+   "a": "router1",
+   "b": "esp3"
+  }
+ ],
+ "secrets": {
+  "wifi_ssid": "SmartHome",
+  "wifi_password": "password12345"
+ },
+ "view": {
+  "x": 30,
+  "y": 30,
+  "k": 0.8
+ },
+ "env": {
+  "outside": 6,
+  "autoPeople": true,
+  "cycle": true,
+  "cloud": 0.35,
+  "outsideHum": 72,
+  "rooms": {
+   "Living room": {
+    "temp": 21,
+    "hum": 45,
+    "humBase": 45,
+    "lux": 150
+   },
+   "Kitchen": {
+    "temp": 18.5,
+    "hum": 50,
+    "humBase": 50,
+    "lux": 220
+   },
+   "Bedroom": {
+    "temp": 20,
+    "hum": 48,
+    "humBase": 48,
+    "lux": 20
+   },
+   "Workshop": {
+    "temp": 26,
+    "hum": 55,
+    "humBase": 55,
+    "lux": 300
+   }
+  }
+ }
+}

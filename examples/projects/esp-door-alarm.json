@@ -1,0 +1,123 @@
+{
+ "v": 1,
+ "meta": {
+  "title": "Door alarm"
+ },
+ "nodes": [
+  {
+   "id": "router1",
+   "type": "router",
+   "x": 60,
+   "y": 330,
+   "props": {
+    "name": "Home router",
+    "ssid": "SmartHome",
+    "ip": "10.0.1.1",
+    "mask": "255.255.255.0",
+    "dhcpStart": 100,
+    "internet": true,
+    "power": true,
+    "pass": "password12345"
+   }
+  },
+  {
+   "id": "esp1",
+   "type": "esp",
+   "x": 380,
+   "y": 60,
+   "props": {
+    "name": "Door alarm",
+    "mac": "DC:4F:22:30:02:0E",
+    "room": "Living room",
+    "rssi": -55,
+    "power": true,
+    "boardBtn": "D2",
+    "yaml": "esphome:\n  name: door-alarm\n  friendly_name: Door alarm\n\nesp8266:\n  board: nodemcuv2\n\nlogger:\napi:\nota:\n  - platform: esphome\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n\nweb_server:\n  port: 80\n\nswitch:\n  - platform: gpio\n    pin: D8\n    id: alarm\n    name: \"Alarm buzzer\"\n  - platform: gpio\n    pin: D5\n    id: alarm_led\n    name: \"Alarm LED\"\n\nbinary_sensor:\n  - platform: gpio\n    pin:\n      number: D6\n      inverted: true\n    name: \"Front door\"\n    device_class: door\n    on_press:\n      then:\n        - switch.turn_on: alarm_led\n        - switch.turn_on: alarm\n        - delay: 5s\n        - switch.turn_off: alarm\n    on_release:\n      then:\n        - switch.turn_off: alarm_led\n"
+   }
+  },
+  {
+   "id": "door1",
+   "type": "door",
+   "x": 760,
+   "y": 40,
+   "props": {
+    "name": "Front door contact",
+    "parent": "esp1",
+    "pin": "D6",
+    "wiring": "vcc"
+   }
+  },
+  {
+   "id": "led1",
+   "type": "led",
+   "x": 760,
+   "y": 170,
+   "props": {
+    "name": "Alarm LED",
+    "parent": "esp1",
+    "pin": "D5",
+    "color": "#ff4d4d"
+   }
+  },
+  {
+   "id": "bz1",
+   "type": "buzzer",
+   "x": 760,
+   "y": 300,
+   "props": {
+    "name": "Buzzer",
+    "parent": "esp1",
+    "pin": "D8"
+   }
+  }
+ ],
+ "links": [
+  {
+   "id": "l0",
+   "a": "router1",
+   "b": "esp1"
+  }
+ ],
+ "secrets": {
+  "wifi_ssid": "SmartHome",
+  "wifi_password": "password12345"
+ },
+ "view": {
+  "x": 30,
+  "y": 30,
+  "k": 0.8
+ },
+ "env": {
+  "outside": 6,
+  "autoPeople": true,
+  "cycle": true,
+  "cloud": 0.35,
+  "outsideHum": 72,
+  "rooms": {
+   "Living room": {
+    "temp": 21,
+    "hum": 45,
+    "humBase": 45,
+    "lux": 150
+   },
+   "Kitchen": {
+    "temp": 18.5,
+    "hum": 50,
+    "humBase": 50,
+    "lux": 220
+   },
+   "Bedroom": {
+    "temp": 20,
+    "hum": 48,
+    "humBase": 48,
+    "lux": 20
+   },
+   "Workshop": {
+    "temp": 16,
+    "hum": 55,
+    "humBase": 55,
+    "lux": 300
+   }
+  }
+ }
+}

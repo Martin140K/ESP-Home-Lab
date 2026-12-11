@@ -1,0 +1,157 @@
+{
+ "v": 1,
+ "meta": {
+  "title": "Fire, gas & leak safety station"
+ },
+ "nodes": [
+  {
+   "id": "router1",
+   "type": "router",
+   "x": 60,
+   "y": 200,
+   "props": {
+    "name": "Home router",
+    "ssid": "SmartHome",
+    "ip": "10.0.1.1",
+    "mask": "255.255.255.0",
+    "dhcpStart": 100,
+    "internet": true,
+    "power": true,
+    "pass": "password12345"
+   }
+  },
+  {
+   "id": "esp1",
+   "type": "esp",
+   "x": 380,
+   "y": 40,
+   "props": {
+    "name": "Safety station",
+    "mac": "DC:4F:22:30:0C:54",
+    "room": "Kitchen",
+    "rssi": -55,
+    "power": true,
+    "boardBtn": "D2",
+    "yaml": "esphome:\n  name: safety-station\n  friendly_name: Safety station\n\nesp8266:\n  board: nodemcuv2\n\nlogger:\napi:\nota:\n  - platform: esphome\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n\nweb_server:\n  port: 80\n\nsensor:\n  - platform: dht\n    pin: D2\n    model: DHT11\n    temperature:\n      name: \"Temperature\"\n      id: temperature\n    humidity:\n      name: \"Humidity\"\n      id: humidity\n    update_interval: 10s\n\n  - platform: adc\n    pin: A0\n    name: \"Smoke level\"\n    id: smoke\n    update_interval: 2s\n\nbinary_sensor:\n  - platform: gpio\n    pin: D5\n    name: \"Flame\"\n    id: flame\n    device_class: safety\n  - platform: gpio\n    pin: D6\n    name: \"Water leak\"\n    id: leak\n    device_class: moisture\n\nswitch:\n  - platform: gpio\n    pin: D8\n    id: alarm\n    name: \"Alarm buzzer\"\n  - platform: gpio\n    pin: D7\n    id: alarm_led\n    name: \"Alarm LED\"\n\ninterval:\n  - interval: 1s\n    then:\n      - if:\n          condition:\n            lambda: 'return id(smoke).state > 0.5 || id(flame).state || id(leak).state;'\n          then:\n            - switch.turn_on: alarm\n            - switch.turn_on: alarm_led\n          else:\n            - switch.turn_off: alarm\n            - switch.turn_off: alarm_led\n"
+   }
+  },
+  {
+   "id": "dht1",
+   "type": "dht11",
+   "x": 760,
+   "y": 40,
+   "props": {
+    "name": "DHT11",
+    "parent": "esp1",
+    "pin": "D2"
+   }
+  },
+  {
+   "id": "mq1",
+   "type": "mq2",
+   "x": 760,
+   "y": 170,
+   "props": {
+    "name": "MQ-2 smoke / gas",
+    "parent": "esp1",
+    "pin": "A0",
+    "gasLevel": 18
+   }
+  },
+  {
+   "id": "fl1",
+   "type": "flame",
+   "x": 760,
+   "y": 300,
+   "props": {
+    "name": "Flame sensor",
+    "parent": "esp1",
+    "pin": "D5"
+   }
+  },
+  {
+   "id": "w1",
+   "type": "water",
+   "x": 760,
+   "y": 430,
+   "props": {
+    "name": "Water leak sensor",
+    "parent": "esp1",
+    "pin": "D6",
+    "leak": false
+   }
+  },
+  {
+   "id": "led1",
+   "type": "led",
+   "x": 760,
+   "y": 560,
+   "props": {
+    "name": "Alarm LED",
+    "parent": "esp1",
+    "pin": "D7",
+    "color": "#ff4d4d"
+   }
+  },
+  {
+   "id": "bz1",
+   "type": "buzzer",
+   "x": 760,
+   "y": 690,
+   "props": {
+    "name": "Alarm buzzer",
+    "parent": "esp1",
+    "pin": "D8"
+   }
+  }
+ ],
+ "links": [
+  {
+   "id": "l0",
+   "a": "router1",
+   "b": "esp1"
+  }
+ ],
+ "secrets": {
+  "wifi_ssid": "SmartHome",
+  "wifi_password": "password12345"
+ },
+ "view": {
+  "x": 30,
+  "y": 30,
+  "k": 0.8
+ },
+ "env": {
+  "outside": 6,
+  "autoPeople": true,
+  "cycle": true,
+  "cloud": 0.35,
+  "outsideHum": 72,
+  "rooms": {
+   "Living room": {
+    "temp": 21,
+    "hum": 45,
+    "humBase": 45,
+    "lux": 150
+   },
+   "Kitchen": {
+    "temp": 18.5,
+    "hum": 50,
+    "humBase": 50,
+    "lux": 220
+   },
+   "Bedroom": {
+    "temp": 20,
+    "hum": 48,
+    "humBase": 48,
+    "lux": 20
+   },
+   "Workshop": {
+    "temp": 16,
+    "hum": 55,
+    "humBase": 55,
+    "lux": 300
+   }
+  }
+ }
+}

@@ -1,0 +1,143 @@
+{
+ "v": 1,
+ "meta": {
+  "title": "Water leak alert"
+ },
+ "nodes": [
+  {
+   "id": "router1",
+   "type": "router",
+   "x": 60,
+   "y": 330,
+   "props": {
+    "name": "Home router",
+    "ssid": "SmartHome",
+    "ip": "10.0.1.1",
+    "mask": "255.255.255.0",
+    "dhcpStart": 100,
+    "internet": true,
+    "power": true,
+    "pass": "password12345"
+   }
+  },
+  {
+   "id": "pc1",
+   "type": "pc",
+   "x": 60,
+   "y": 60,
+   "props": {
+    "name": "Computer",
+    "hostname": "pc-gotify",
+    "ip": "10.0.1.32",
+    "power": true,
+    "services": {
+     "gotify": {
+      "on": true,
+      "port": 80,
+      "token": ""
+     },
+     "mqtt": {
+      "on": false,
+      "port": 1883
+     },
+     "echo": {
+      "on": false,
+      "port": 8000
+     }
+    }
+   }
+  },
+  {
+   "id": "esp1",
+   "type": "esp",
+   "x": 380,
+   "y": 60,
+   "props": {
+    "name": "Basement",
+    "mac": "DC:4F:22:30:03:15",
+    "room": "Workshop",
+    "rssi": -55,
+    "power": true,
+    "boardBtn": "D2",
+    "yaml": "esphome:\n  name: water-leak\n  friendly_name: Water leak\n\nesp8266:\n  board: nodemcuv2\n\nlogger:\napi:\nota:\n  - platform: esphome\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n\nhttp_request:\n  timeout: 5s\n  verify_ssl: false\n\nswitch:\n  - platform: gpio\n    pin: D8\n    id: siren\n    name: \"Siren\"\n\nbinary_sensor:\n  - platform: gpio\n    pin: D5\n    name: \"Water leak\"\n    device_class: moisture\n    on_press:\n      then:\n        - switch.turn_on: siren\n        - http_request.post:\n            url: \"http://10.0.1.32:80/message?token=simulation\"\n            request_headers:\n              Content-Type: \"application/json\"\n            json:\n              title: \"Water leak detected! 💧\"\n              message: \"The basement sensor is wet.\"\n    on_release:\n      then:\n        - switch.turn_off: siren\n"
+   }
+  },
+  {
+   "id": "w1",
+   "type": "water",
+   "x": 760,
+   "y": 40,
+   "props": {
+    "name": "Water leak sensor",
+    "parent": "esp1",
+    "pin": "D5",
+    "leak": false
+   }
+  },
+  {
+   "id": "bz1",
+   "type": "buzzer",
+   "x": 760,
+   "y": 170,
+   "props": {
+    "name": "Siren",
+    "parent": "esp1",
+    "pin": "D8"
+   }
+  }
+ ],
+ "links": [
+  {
+   "id": "l0",
+   "a": "router1",
+   "b": "pc1"
+  },
+  {
+   "id": "l1",
+   "a": "router1",
+   "b": "esp1"
+  }
+ ],
+ "secrets": {
+  "wifi_ssid": "SmartHome",
+  "wifi_password": "password12345"
+ },
+ "view": {
+  "x": 30,
+  "y": 30,
+  "k": 0.8
+ },
+ "env": {
+  "outside": 6,
+  "autoPeople": true,
+  "cycle": true,
+  "cloud": 0.35,
+  "outsideHum": 72,
+  "rooms": {
+   "Living room": {
+    "temp": 21,
+    "hum": 45,
+    "humBase": 45,
+    "lux": 150
+   },
+   "Kitchen": {
+    "temp": 18.5,
+    "hum": 50,
+    "humBase": 50,
+    "lux": 220
+   },
+   "Bedroom": {
+    "temp": 20,
+    "hum": 48,
+    "humBase": 48,
+    "lux": 20
+   },
+   "Workshop": {
+    "temp": 16,
+    "hum": 55,
+    "humBase": 55,
+    "lux": 300
+   }
+  }
+ }
+}

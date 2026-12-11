@@ -1,0 +1,153 @@
+{
+ "v": 1,
+ "meta": {
+  "title": "Home Assistant: living room"
+ },
+ "nodes": [
+  {
+   "id": "router1",
+   "type": "router",
+   "x": 60,
+   "y": 330,
+   "props": {
+    "name": "Home router",
+    "ssid": "SmartHome",
+    "ip": "10.0.1.1",
+    "mask": "255.255.255.0",
+    "dhcpStart": 100,
+    "internet": true,
+    "power": true,
+    "pass": "password12345"
+   }
+  },
+  {
+   "id": "ha1",
+   "type": "ha",
+   "x": 60,
+   "y": 60,
+   "props": {
+    "name": "Home Assistant",
+    "hostname": "homeassistant",
+    "ip": "10.0.1.20",
+    "power": true,
+    "person": "User",
+    "scenes": [
+     {
+      "id": "s1",
+      "name": "Turn everything off",
+      "all": "off"
+     },
+     {
+      "id": "s2",
+      "name": "All lights",
+      "all": "lights"
+     }
+    ]
+   }
+  },
+  {
+   "id": "esp1",
+   "type": "esp",
+   "x": 380,
+   "y": 60,
+   "props": {
+    "name": "Living room",
+    "mac": "DC:4F:22:30:01:07",
+    "room": "Living room",
+    "rssi": -55,
+    "power": true,
+    "boardBtn": "D2",
+    "yaml": "esphome:\n  name: living-room\n  friendly_name: Living room\n\nesp8266:\n  board: nodemcuv2\n\nlogger:\napi:\nota:\n  - platform: esphome\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n\nweb_server:\n  port: 80\n\nsensor:\n  - platform: dht\n    pin: D2\n    model: DHT11\n    temperature:\n      name: \"Temperature\"\n      id: temperature\n    humidity:\n      name: \"Humidity\"\n      id: humidity\n    update_interval: 10s\n\nbinary_sensor:\n  - platform: gpio\n    pin: D6\n    name: \"Motion\"\n    device_class: motion\n    filters:\n      - delayed_off: 10s\n\noutput:\n  - platform: esp8266_pwm\n    pin: D5\n    id: led_out\n\nlight:\n  - platform: monochromatic\n    output: led_out\n    name: \"Ceiling light\"\n"
+   }
+  },
+  {
+   "id": "dht1",
+   "type": "dht11",
+   "x": 760,
+   "y": 40,
+   "props": {
+    "name": "DHT11",
+    "parent": "esp1",
+    "pin": "D2"
+   }
+  },
+  {
+   "id": "pir1",
+   "type": "pir",
+   "x": 760,
+   "y": 170,
+   "props": {
+    "name": "PIR motion",
+    "parent": "esp1",
+    "pin": "D6",
+    "auto": true
+   }
+  },
+  {
+   "id": "led1",
+   "type": "led",
+   "x": 760,
+   "y": 300,
+   "props": {
+    "name": "Ceiling light",
+    "parent": "esp1",
+    "pin": "D5",
+    "color": "#ffd166"
+   }
+  }
+ ],
+ "links": [
+  {
+   "id": "l0",
+   "a": "router1",
+   "b": "ha1"
+  },
+  {
+   "id": "l1",
+   "a": "router1",
+   "b": "esp1"
+  }
+ ],
+ "secrets": {
+  "wifi_ssid": "SmartHome",
+  "wifi_password": "password12345"
+ },
+ "view": {
+  "x": 30,
+  "y": 30,
+  "k": 0.8
+ },
+ "env": {
+  "outside": 6,
+  "autoPeople": true,
+  "cycle": true,
+  "cloud": 0.35,
+  "outsideHum": 72,
+  "rooms": {
+   "Living room": {
+    "temp": 21,
+    "hum": 45,
+    "humBase": 45,
+    "lux": 150
+   },
+   "Kitchen": {
+    "temp": 18.5,
+    "hum": 50,
+    "humBase": 50,
+    "lux": 220
+   },
+   "Bedroom": {
+    "temp": 20,
+    "hum": 48,
+    "humBase": 48,
+    "lux": 20
+   },
+   "Workshop": {
+    "temp": 16,
+    "hum": 55,
+    "humBase": 55,
+    "lux": 300
+   }
+  }
+ }
+}
