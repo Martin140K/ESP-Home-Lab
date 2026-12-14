@@ -11,7 +11,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{background:var(--bg);color:var(--fg);font:13px/1.45 var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--fg);font:13px/1.45 var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased};;;
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--g);outline-offset:1px}
@@ -1478,7 +1478,7 @@ function yamlEditor(n){const f=fwOf(n.id);const wrap=h('div',{style:'display:fle
   const ed=h('div',{class:'yed'},gut,pre,ta);let probList=[];
   const render=()=>{const errs=probList.filter(p=>p.level==='error');pre.innerHTML=yamlHL(ta.value,errs);const cnt=ta.value.split('\n').length;let g='';for(let i=1;i<=cnt+1;i++)g+=(i>cnt?'':'<span style="'+(errs.some(p=>p.line===i)?'color:var(--err);font-weight:700':'')+'">'+i+'</span>')+'\n';gut.innerHTML=g;pre.scrollTop=ta.scrollTop;pre.scrollLeft=ta.scrollLeft;gut.scrollTop=ta.scrollTop;};
   const validate=()=>{const tmp=compileConfig({type:n.type,props:Object.assign({},n.props,{yaml:ta.value}),id:n.id});probList=tmp.probs;const er=probList.filter(p=>p.level==='error').length,wr=probList.filter(p=>p.level==='warn').length;
-    status.className='badge '+(er?'err':wr?'warn':'on');status.textContent=er?er+' errors'+(er>1?'y':'a'):wr?wr+' warnings':'configuration OK';
+    status.className='badge '+(er?'err':wr?'warn':'on');status.textContent=er?er+' error'+(er>1?'':'s'):wr?wr+' warnings':'configuration OK';
     probs.replaceChildren(...(probList.length?probList.sort((a,b)=>a.line-b.line).map(p=>h('div',{class:'prob '+p.level,onclick:()=>jump(p.line)},h('b',{},p.level==='error'?'ERROR':'WARNING'),h('span',{style:'flex:1'},p.msg),h('span',{class:'ln'},'Ln. '+p.line))):[h('div',{class:'ok-line'},'✓ YAML is valid and matches the supported components.')]));
     render();dirty();};
   const jump=l=>{const lines=ta.value.split('\n');let pos=0;for(let i=0;i<l-1&&i<lines.length;i++)pos+=lines[i].length+1;ta.focus();ta.setSelectionRange(pos,pos+(lines[l-1]||'').length);ta.scrollTop=Math.max(0,(l-4)*20);render();};
