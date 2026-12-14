@@ -1549,7 +1549,7 @@ binary_sensor:
             request_headers:
               Content-Type: "application/json"
             json:
-              title: "Doorell"
+              title: "Doorbell"
               message: "Someone pressed the button"
 `,led:`
 output:
@@ -1601,7 +1601,7 @@ function entitiesView(n){const f=fwOf(n.id);const w=h('div',{class:'ib'});const 
     if(s!==sig){sig=s;holder.replaceChildren();for(const k in rows)delete rows[k];
       if(!list.length)holder.append(h('div',{class:'empty'},f.running?'The configuration contains no named entities.':'Device is not running.'));
       for(const e of list){const v=h('span',{class:'v'}),ctl=h('span',{class:'ctl'});
-        if(e.kind==='button')ctl.append(h('button',{class:'btn sm',onclick:()=>f.cmd(e,'press')},'Stisknout'));
+        if(e.kind==='button')ctl.append(h('button',{class:'btn sm',onclick:()=>f.cmd(e,'press')},'Press'));
         if(e.kind==='switch'||e.kind==='light'){ctl.append(h('button',{class:'btn sm',onclick:()=>f.cmd(e,'toggle')},'Toggle'));if(e.kind==='light'&&e.p.platform==='monochromatic'){const r=h('input',{type:'range',min:'0',max:'100',style:'width:90px',value:Math.round(e.bright*100)});r.addEventListener('input',()=>f.applyLight(e,null,r.value/100));ctl.append(r);}}
         const row=h('div',{class:'ent'},h('span',{class:'badge'},e.kind.replace('_',' ')),h('div',{class:'n'},h('b',{},e.name),h('small',{},e.kind+'.'+e.oid)),ctl,v);holder.append(row);rows[e.id]=v;}}
     for(const e of list){const v=rows[e.id];if(v){const t=e.has?e.fmt()+(e.unit&&e.kind==='sensor'?' '+e.unit:''):'—';if(v.textContent!==t)v.textContent=t;}}
@@ -1612,7 +1612,7 @@ function pinsView(n){const w=h('div',{class:'ib'});const items=S.nodes.filter(x=
   const t=h('table',{class:'t'},h('tr',{},h('th',{},'Component'),h('th',{},'Pin'),h('th',{},'GPIO'),h('th',{})));
   items.forEach(it=>{const s=sel_(PINS.filter(p=>it.type==='ldr'?p.d==='A0':p.d!=='A0'&&p.d!=='TX'&&p.d!=='RX').map(p=>[p.d,p.d+' / GPIO'+p.g+(p.d==='D4'?' (LED)':p.d==='D3'||p.d==='D4'||p.d==='D8'?' (boot)':'')]),it.props.pin,v=>{const dup=S.nodes.find(x=>x!==it&&x.props.parent===n.id&&x.props.pin===v);if(dup){toast('Pin '+v+' is already in use',dup.props.name,'warn');s.value=it.props.pin;return;}it.props.pin=v;NE[it.id].upd();NE[n.id].upd();save();w._re();});
     t.append(h('tr',{},h('td',{},it.props.name),h('td',{},s),h('td',{class:'m'},it.props.pin==='A0'?'ADC':'GPIO'+D2G[it.props.pin]),h('td',{},h('button',{class:'btn sm ghost',onclick:()=>{it.props.parent=null;it.props.pin=null;drawWires();NE[it.id].upd();NE[n.id].upd();w._re();save();}},'Disconnect'))));});
-  if(items.length)w.append(h('div',{class:'wrapx'},t));else w.append(h('div',{class:'empty'},'K Nothing is connected to this ESP yet.'));
+  if(items.length)w.append(h('div',{class:'wrapx'},t));else w.append(h('div',{class:'empty'},'Nothing is connected to this ESP yet.'));
   w._re=()=>{buildInspector(true);};
   w.append(h('div',{class:'sec'},h('h5',{},'NodeMCU pin mapping'),h('div',{class:'mono',style:'color:var(--muted);line-height:1.7'},PINS.map(p=>p.d+'=GPIO'+p.g).join('  ·  ')),h('small',{style:'color:var(--dim)'},'GPIO0, GPIO2, and GPIO15 have special roles during startup (boot mode). D4 = built-in blue LED (active-low).')));return w;}
 function espProps(n){const w=h('div',{class:'ib'});const f=fwOf(n.id);
@@ -1937,7 +1937,7 @@ const HA={cur:null,view:'overview',sig:'',upd:null,hsel:null,
       hold.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Graf historie">'+g+'</svg>';};
     body.append(h('div',{style:'padding:16px'},haCard('History',[sl,hold])));
     this.upd=()=>{const a=R.hist[this.hsel]||[];const k=a.length+':'+(a.length?a[a.length-1].t:0)+':'+this.hsel;if(k!==last){last=k;draw();}};},
-  dt(ha,ents,body){const cells=[],t=h('table',{class:'hat2'},h('tr',{},h('th',{},'Entities'),h('th',{},'Status'),h('th',{},'Atributy')));
+  dt(ha,ents,body){const cells=[],t=h('table',{class:'hat2'},h('tr',{},h('th',{},'Entities'),h('th',{},'Status'),h('th',{},'Attributes')));
     ents.forEach(x=>{const s=h('td');cells.push(()=>{s.textContent=haState(x);});t.append(h('tr',{},h('td',{style:'font-family:var(--mono);font-size:12px'},x.eid),s,h('td',{style:'color:#9b9b9b;font-size:12px'},'friendly_name: '+x.e.name+(x.e.unit?', unit: '+x.e.unit:''))));});
     body.append(h('div',{style:'padding:16px'},haCard('States',[ents.length?h('div',{class:'wrapx'},t):h('div',{class:'haem'},'No entities.')])));this.upd=()=>cells.forEach(f=>f());},
   cf(ha,ents,body){const cells=[],t=h('table',{class:'hat2'},h('tr',{},['Device','IP','Entity','Status'].map(x=>h('th',{},x))));
@@ -1961,7 +1961,7 @@ $('#speed').addEventListener('change',e=>{sim.speed=+e.target.value;});
 $('#bEnv').addEventListener('click',envPanel);$('#bSec').addEventListener('click',secretsModal);$('#bHelp').addEventListener('click',helpModal);$('#bExp').addEventListener('click',exportScene);
 $('#bNet').addEventListener('click',()=>{$('#netlog').hidden=!$('#netlog').hidden;});$('#nlX').addEventListener('click',()=>{$('#netlog').hidden=true;});$('#nlClr').addEventListener('click',()=>{netlog.length=0;$('#nlb').replaceChildren();$('#nlb').dataset.last='';});
 $('#fImp').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const s=JSON.parse(rd.result);if(!s.nodes||!s.links)throw new Error('not a scene');loadScene(s);save();toast('Scene loaded');}catch(x){toast('Import failed',x.message,'err');}};rd.readAsText(f);e.target.value='';});
-$('#bReset').addEventListener('click',()=>{modal('Reset demo scene?',h('p',{style:'margin:0'},'The current scene and all YAML changes will be discarded.'),[h('button',{class:'btn',onclick:closeModal},'Cancel'),h('button',{class:'btn pri',onclick:()=>{closeModal();try{localStorage.removeItem('espLab.v1');}catch(e){}loadScene(defaultScene());fitView();toast('Demo scene restored');}},'Obnovit')]);});
+$('#bReset').addEventListener('click',()=>{modal('Reset demo scene?',h('p',{style:'margin:0'},'The current scene and all YAML changes will be discarded.'),[h('button',{class:'btn',onclick:closeModal},'Cancel'),h('button',{class:'btn pri',onclick:()=>{closeModal();try{localStorage.removeItem('espLab.v1');}catch(e){}loadScene(defaultScene());fitView();toast('Demo scene restored');}},'Restore')]);});
 $('#zIn').addEventListener('click',()=>zoomBy(1.2));$('#zOut').addEventListener('click',()=>zoomBy(1/1.2));$('#zFit').addEventListener('click',fitView);
 function startApp(){let s=null;try{const r=localStorage.getItem('espLab.v1');if(r)s=JSON.parse(r);if(s&&(!s.nodes||s.v!==1))s=null;}catch(e){s=null;}
   const fresh=!s;loadScene(s||defaultScene());if(fresh)setTimeout(fitView,30);
