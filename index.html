@@ -146,7 +146,7 @@ table.t td.m,.mono{font-family:var(--mono);font-size:11.5px}
 .yed .eline{position:absolute;left:0;right:0;height:20px;background:rgba(255,99,112,.12);pointer-events:none}
 .probs{max-height:130px;overflow:auto;border-top:1px solid var(--line);background:var(--panel)}
 .prob{display:flex;gap:9px;padding:5px 12px;font-size:12px;cursor:pointer;align-items:baseline}.prob:hover{background:var(--panel2)}
-.prob b{font:600 11px var(--mono);flex:none}.prob. b{color:var(--err)}.prob.warn b{color:var(--warn)}.prob .ln{color:var(--dim);font:11px var(--mono);flex:none}
+.prob b{font:600 11px var(--mono);flex:none}.prob.error b{color:var(--err)}.prob.warn b{color:var(--warn)}.prob .ln{color:var(--dim);font:11px var(--mono);flex:none}
 .ok-line{padding:7px 12px;color:var(--g);font-size:12px}
 /* logs / terminal */
 .logv,.term{flex:1;min-height:0;overflow:auto;background:#0d0e12;padding:10px 12px;font:11.8px/1.55 var(--mono);white-space:pre-wrap;word-break:break-word}
@@ -281,7 +281,7 @@ const randMac=()=>'DC:4F:22:'+[0,0,0].map(()=>pad(Math.floor(rnd(0,255)).toStrin
 const parseQuery=qs=>{const o={};(qs||'').replace(/^\?/,'').split('&').filter(Boolean).forEach(p=>{const i=p.indexOf('=');const k=decodeURIComponent(i<0?p:p.slice(0,i));o[k]=i<0?'':decodeURIComponent(p.slice(i+1).replace(/\+/g,' '));});return o;};
 
 /* ================= YAML (ESPHome subset) ================= */
-class YErr extends {constructor(line,msg){super(msg);this.line=line;}}
+class YErr extends Error{constructor(line,msg){super(msg);this.line=line;}}
 const KEY_RE=/^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s#:'"\[\]{}\-!|>&*%@`][^:#]*?)\s*:(?:\s+(.*)|\s*)$/;
 function stripC(s){let q=null;for(let i=0;i<s.length;i++){const c=s[i];
   if(q){if(q==='"'&&c==='\\'){i++;continue;}if(c===q){if(q==="'"&&s[i+1]==="'"){i++;continue;}q=null;}continue;}
